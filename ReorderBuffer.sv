@@ -167,12 +167,14 @@ module ReorderBuffer
 
     // The banks hold no state that matters until allocated (valid lives in
     // entries); zero them so simulation never reads X from an unused slot.
+`ifndef OTTER_ASIC_SYNTH
     initial begin
         for (int i = 0; i < HALF; i++) begin
             bank_even[i] = '0;
             bank_odd[i] = '0;
         end
     end
+`endif
 
     tag_t tail1, head1_tag;
     assign tail1 = tag_t'(tail + 1'b1);
@@ -233,6 +235,7 @@ module ReorderBuffer
     end
 
     // The narrowed fields rely on these; any new exception source must keep them.
+`ifndef OTTER_ASIC_SYNTH
     // synthesis translate_off
     always @(posedge clk) begin
         if (!rst) begin
@@ -249,6 +252,7 @@ module ReorderBuffer
         end
     end
     // synthesis translate_on
+`endif
 
     // ---- completion state ---------------------------------------------------
     // Apply one completion to an entry (whole-element update keeps Icarus

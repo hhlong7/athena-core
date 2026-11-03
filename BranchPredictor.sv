@@ -125,10 +125,12 @@ module BranchPredictor #(
 
     // The direction table is a RAM: initialized once, not cleared by reset
     // (a 512-entry reset loop is also more than Verilator 5.0 will unroll).
+`ifndef OTTER_ASIC_SYNTH
     initial begin
         for (int i = 0; i < BHT_ENTRIES; i++)
             bht[i] = BHT_RESET_VALUE;
     end
+`endif
 
     always_ff @(posedge clk) begin
         if (rst) begin

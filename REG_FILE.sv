@@ -30,12 +30,14 @@ module REG_FILE(
     logic [31:0] ram[0:31];
     
     //Initialize all registers to 0. 
+`ifndef OTTER_ASIC_SYNTH
     initial begin
     static int i = 0;
         for (i = 0; i < 32; i++) begin
         ram[i] = 0;
         end
     end
+`endif
     
     function automatic logic [31:0] read_port(input logic [4:0] addr);
         begin

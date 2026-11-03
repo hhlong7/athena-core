@@ -29,3 +29,6 @@ vivado*.str
 
 # Vivado build products (bitstreams, memory images): build_zybo.tcl, synth_core.tcl
 /build/
+
+# ASIC flow outputs
+/asic/run/

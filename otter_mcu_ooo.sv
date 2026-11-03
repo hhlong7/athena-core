@@ -47,6 +47,26 @@ module OTTER_MCU
     output logic [31:0] IOBUS_OUT,
     output logic [31:0] IOBUS_ADDR,
 
+`ifdef OTTER_ASIC
+    // ASIC block (asic/README.md): the instruction memories, the data memory
+    // and the MMIO block stay outside the block and connect through these
+    // ports, with the same timing as the instances they replace.
+    output logic [31:0] IMEM_ADDR,
+    output logic [31:0] IPRE_ADDR,
+    input  logic [26:0] IMEM_LINE,
+    input  logic [26:0] IPRE_LINE,
+    input  logic [255:0] IMEM_WORDS,
+    input  logic [255:0] IPRE_WORDS,
+    output logic MEM_RDEN,
+    output logic MEM_WE,
+    output logic [31:0] MEM_ADDR,
+    output logic [31:0] MEM_DIN,
+    output logic [1:0] MEM_SIZE,
+    output logic MEM_SIGN,
+    input  logic [31:0] MEM_DOUT,
+    input  logic MEM_TIMER_INT,
+`endif
+
     // Program loading by a host (board/host_bridge.sv). Honored only while
     // RESET is held: LOAD_EN then gives the data-memory port to the host,
     // whose word writes also reach both instruction memories through the
@@ -486,6 +506,14 @@ module OTTER_MCU
 //////////////////////////////////////////////////////////////////
     // Instruction memory and cache
 
+`ifdef OTTER_ASIC
+    assign IMEM_ADDR = pc_out;
+    assign IPRE_ADDR = pc_out + 32'd32;
+    assign imem_line = IMEM_LINE;
+    assign prefetch_line = IPRE_LINE;
+    assign {w7, w6, w5, w4, w3, w2, w1, w0} = IMEM_WORDS;
+    assign {pw7, pw6, pw5, pw4, pw3, pw2, pw1, pw0} = IPRE_WORDS;
+`else
     imem OTTER_IMEM(
         .CLK(CLK),
         .a(pc_out),
@@ -507,6 +535,7 @@ module OTTER_MCU
         .line_q(prefetch_line),
         .w0(pw0), .w1(pw1), .w2(pw2), .w3(pw3), .w4(pw4), .w5(pw5), .w6(pw6), .w7(pw7)
     );
+`endif
 
     Cache OTTER_CACHE(
         .PC(pc_out),
@@ -529,11 +558,13 @@ module OTTER_MCU
     // The instruction memories are synchronous: a refill writes the line read
     // in the miss cycle, which is the current PC's line because the PC holds
     // during a miss.
+`ifndef OTTER_ASIC_SYNTH
     // synthesis translate_off
     always @(posedge CLK)
         if (!RESET && cache_update && imem_line != pc_out[31:5])
             $fatal(1, "I-cache refill: imem holds line %h, PC is %h", imem_line, pc_out);
     // synthesis translate_on
+`endif
 
     CacheFSM OTTER_CACHE_FSM(
         .hit(hit),
@@ -1526,6 +1557,17 @@ module OTTER_MCU
 //////////////////////////////////////////////////////////////////
     // Data memory and MMIO
 
+`ifdef OTTER_ASIC
+    assign MEM_RDEN = mem_rden2_dc;
+    assign MEM_WE = mem_we2_dc;
+    assign MEM_ADDR = mem_addr2_dc;
+    assign MEM_DIN = mem_din2_dc;
+    assign MEM_SIZE = mem_size_dc;
+    assign MEM_SIGN = mem_sign_dc;
+    assign mem_dout2_mem = MEM_DOUT;
+    assign timer_interrupt_pending = MEM_TIMER_INT;
+    assign IOBUS_WR = 1'b0;     // the MMIO block is outside the block
+`else
     Memory OTTER_MEMORY(
         .MEM_RST(RESET),
         .MEM_CLK(CLK),
@@ -1540,6 +1582,7 @@ module OTTER_MCU
         .MEM_DOUT2(mem_dout2_mem),
         .MEM_TIMER_INTERRUPT(timer_interrupt_pending)
     );
+`endif
 
     assign IOBUS_OUT = mem_din2_dc;
     assign IOBUS_ADDR = mem_addr2_dc;

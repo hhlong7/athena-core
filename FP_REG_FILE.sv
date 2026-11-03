@@ -21,10 +21,12 @@ module FP_REG_FILE (
 );
     logic [31:0] ram [0:31];
 
+`ifndef OTTER_ASIC_SYNTH
     initial begin
         for (int i = 0; i < 32; i++)
             ram[i] = 32'b0;
     end
+`endif
 
     always_comb begin
         for (int p = 0; p < 4; p++) begin
