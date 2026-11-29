@@ -5,7 +5,7 @@
 // one operation at a time.
 //
 //   python3 tools/fp_ref.py vectors out/fp_vectors.txt
-//   iverilog -g2012 -o out/tb_fpu.vvp fpu_pkg.sv fp_adder.sv fp_multiplier.sv fp_divider.sv tb_fpu_units.sv
+//   iverilog -g2012 -o out/tb_fpu.vvp rtl/pkg/fpu_pkg.sv rtl/exec/fp_adder.sv rtl/exec/fp_multiplier.sv rtl/exec/fp_divider.sv tb/tb_fpu_units.sv
 //   vvp -n out/tb_fpu.vvp +VECTORS=out/fp_vectors.txt
 module tb_fpu_units;
     localparam int MAX_VECTORS = 200000;

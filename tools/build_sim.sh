@@ -25,7 +25,7 @@ trap 'rm -f "$log"' EXIT
 cd "$ROOT"
 status=0
 # shellcheck disable=SC2086  # IVERILOG_FLAGS is a word list on purpose
-iverilog -g2012 ${IVERILOG_FLAGS:-} -o "$OUT" -c rtl.f tb_core.sv >"$log" 2>&1 || status=$?
+iverilog -g2012 ${IVERILOG_FLAGS:-} -o "$OUT" -c rtl.f tb/tb_core.sv >"$log" 2>&1 || status=$?
 
 grep -v -e "sorry: constant selects in always_\* processes" \
         -e "sorry: Case unique/unique0 qualities are ignored" "$log" || true

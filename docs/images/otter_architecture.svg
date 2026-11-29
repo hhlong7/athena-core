@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" viewBox="0 0 680 540" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>OTTER core architecture</title>
+<desc>Block diagram of the two-wide out-of-order RISC-V core: in-order front end, reservation stations, execution units, three common data buses, reorder buffer, register files, store buffer, data cache and memory.</desc>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#73726c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<style>
+.p rect{fill:#EEEDFE;stroke:#534AB7}.p .h{fill:#3C3489}.p .s{fill:#534AB7}
+.t rect{fill:#E1F5EE;stroke:#0F6E56}.t .h{fill:#085041}.t .s{fill:#0F6E56}
+.g rect{fill:#F1EFE8;stroke:#5F5E5A}.g .h{fill:#444441}.g .s{fill:#5F5E5A}
+rect{stroke-width:0.8}
+.h{font-size:14px;font-weight:600}.s{font-size:12px}
+.l{stroke:#73726c;stroke-width:1.2;fill:none}
+.k{font-size:12px;fill:#55534e}
+</style>
+</defs>
+<rect x="0" y="0" width="680" height="540" fill="#ffffff"/>
+<g text-anchor="middle" dominant-baseline="central">
+<g class="p"><rect x="20" y="20" width="145" height="56" rx="8"/><text class="h" x="92" y="40">Branch predictor</text><text class="s" x="92" y="58">gshare, BTB, RAS</text></g>
+<g class="p"><rect x="178" y="20" width="145" height="56" rx="8"/><text class="h" x="250" y="40">Fetch + I-cache</text><text class="s" x="250" y="58">2 wide, 16 lines</text></g>
+<g class="p"><rect x="336" y="20" width="145" height="56" rx="8"/><text class="h" x="408" y="40">Fetch queue</text><text class="s" x="408" y="58">Decoupling buffer</text></g>
+<g class="p"><rect x="494" y="20" width="145" height="56" rx="8"/><text class="h" x="566" y="40">Decode + rename</text><text class="s" x="566" y="58">RAT, 2 per cycle</text></g>
+<g class="t"><rect x="20" y="116" width="112" height="56" rx="8"/><text class="h" x="76" y="136">ALU stations</text><text class="s" x="76" y="154">8 entries</text></g>
+<g class="t"><rect x="142" y="116" width="112" height="56" rx="8"/><text class="h" x="198" y="136">Branch</text><text class="s" x="198" y="154">4, checkpoints</text></g>
+<g class="t"><rect x="264" y="116" width="112" height="56" rx="8"/><text class="h" x="320" y="136">Memory queue</text><text class="s" x="320" y="154">Queue 8, SQ 4</text></g>
+<g class="t"><rect x="386" y="116" width="112" height="56" rx="8"/><text class="h" x="442" y="136">Mul / div</text><text class="s" x="442" y="154">2 + 2 entries</text></g>
+<g class="t"><rect x="508" y="116" width="112" height="56" rx="8"/><text class="h" x="564" y="136">FP stations</text><text class="s" x="564" y="154">add, mul, div</text></g>
+<g class="t"><rect x="20" y="196" width="112" height="56" rx="8"/><text class="h" x="76" y="216">2 ALUs</text><text class="s" x="76" y="234">1 cycle</text></g>
+<g class="t"><rect x="142" y="196" width="112" height="56" rx="8"/><text class="h" x="198" y="216">Branch unit</text><text class="s" x="198" y="234">Early recovery</text></g>
+<g class="t"><rect x="264" y="196" width="112" height="56" rx="8"/><text class="h" x="320" y="216">Load/store unit</text><text class="s" x="320" y="234">Forwarding</text></g>
+<g class="t"><rect x="386" y="196" width="112" height="56" rx="8"/><text class="h" x="442" y="216">Int mul / div</text><text class="s" x="442" y="234">3 / ~35 cycles</text></g>
+<g class="t"><rect x="508" y="196" width="112" height="56" rx="8"/><text class="h" x="564" y="216">FP units</text><text class="s" x="564" y="234">3, 3, 28 cycles</text></g>
+<g class="t"><rect x="20" y="276" width="600" height="44" rx="8"/><text class="h" x="320" y="298">3 common data buses + arbiter (results wake waiting stations)</text></g>
+<g class="t"><rect x="20" y="344" width="170" height="56" rx="8"/><text class="h" x="105" y="364">Reorder buffer</text><text class="s" x="105" y="382">16 entries, in order</text></g>
+<g class="p"><rect x="220" y="344" width="150" height="56" rx="8"/><text class="h" x="295" y="364">Register files</text><text class="s" x="295" y="382">x0-x31, f0-f31</text></g>
+<g class="g"><rect x="400" y="344" width="110" height="56" rx="8"/><text class="h" x="455" y="364">Store buffer</text><text class="s" x="455" y="382">4 entries</text></g>
+<g class="g"><rect x="530" y="344" width="90" height="56" rx="8"/><text class="h" x="575" y="364">D-cache</text><text class="s" x="575" y="382">16 lines</text></g>
+<g class="p"><rect x="20" y="438" width="350" height="44" rx="8"/><text class="h" x="195" y="460">Commit: traps, training, flush</text></g>
+<g class="g"><rect x="400" y="438" width="220" height="44" rx="8"/><text class="h" x="510" y="460">Memory, MMIO, CSRs</text></g>
+</g>
+<g class="l">
+<line x1="165" y1="48" x2="176" y2="48" marker-end="url(#a)"/>
+<line x1="323" y1="48" x2="334" y2="48" marker-end="url(#a)"/>
+<line x1="481" y1="48" x2="492" y2="48" marker-end="url(#a)"/>
+<path d="M566 76 V96 H76"/>
+<line x1="76" y1="96" x2="76" y2="114" marker-end="url(#a)"/>
+<line x1="198" y1="96" x2="198" y2="114" marker-end="url(#a)"/>
+<line x1="320" y1="96" x2="320" y2="114" marker-end="url(#a)"/>
+<line x1="442" y1="96" x2="442" y2="114" marker-end="url(#a)"/>
+<line x1="564" y1="96" x2="564" y2="114" marker-end="url(#a)"/>
+<line x1="76" y1="172" x2="76" y2="194" marker-end="url(#a)"/>
+<line x1="198" y1="172" x2="198" y2="194" marker-end="url(#a)"/>
+<line x1="320" y1="172" x2="320" y2="194" marker-end="url(#a)"/>
+<line x1="442" y1="172" x2="442" y2="194" marker-end="url(#a)"/>
+<line x1="564" y1="172" x2="564" y2="194" marker-end="url(#a)"/>
+<line x1="76" y1="252" x2="76" y2="274" marker-end="url(#a)"/>
+<line x1="198" y1="252" x2="198" y2="274" marker-end="url(#a)"/>
+<line x1="320" y1="252" x2="320" y2="274" marker-end="url(#a)"/>
+<line x1="442" y1="252" x2="442" y2="274" marker-end="url(#a)"/>
+<line x1="564" y1="252" x2="564" y2="274" marker-end="url(#a)"/>
+<line x1="105" y1="320" x2="105" y2="342" marker-end="url(#a)"/>
+<line x1="190" y1="372" x2="218" y2="372" marker-end="url(#a)"/>
+<path d="M105 400 V420 H455 V402" marker-end="url(#a)"/>
+<line x1="510" y1="372" x2="528" y2="372" marker-end="url(#a)"/>
+<line x1="575" y1="400" x2="575" y2="436" marker-end="url(#a)"/>
+</g>
+<g>
+<rect x="20" y="504" width="12" height="12" rx="2" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/><text class="k" x="38" y="514">In-order front end and architectural state</text>
+<rect x="300" y="504" width="12" height="12" rx="2" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/><text class="k" x="318" y="514">Out-of-order back end</text>
+<rect x="460" y="504" width="12" height="12" rx="2" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text class="k" x="478" y="514">Memory side</text>
+</g>
+</svg>

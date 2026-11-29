@@ -89,7 +89,7 @@ update_compile_order -fileset sources_1
 
 # Testbenches for Vivado's simulator (xsim): tb_core (core alone) and
 # tb_zybo (board). Both load Test_All.mem from the simulation directory.
-add_files -norecurse -fileset sim_1 [list [file join $root tb_core.sv] \
+add_files -norecurse -fileset sim_1 [list [file join $root tb tb_core.sv] \
     [file join $root board zybo tb_zybo.sv] [file join $root board zybo tb_zybo_host.sv]]
 set_property file_type SystemVerilog [get_files -of_objects [get_filesets sim_1] *.sv]
 set_property top [expr {$core ? "tb_core" : "tb_zybo"}] [get_filesets sim_1]

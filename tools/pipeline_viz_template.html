@@ -1,0 +1,667 @@
+<title>OTTER Pipeline Trace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a horizontal control bar on top (title, program tabs, cycle,
+   progress, controls, numbers, the story of the cycle, legend), then the
+   RTL block diagram scaled to the page width with the program listing to
+   its right. One deliberate look: a textbook figure on paper. */
+:root {
+  color-scheme: light;
+  --paper: #f4f3ef;
+  --sheet: #fbfaf7;
+  --well: #e9e9f1;          /* lavender-grey panels */
+  --ink: #2a2a2a;
+  --muted: #6b6a66;
+  --wire: #4a4a4a;
+  --hair: #c9c7c0;
+  --blue: #3c77c2;          /* waiting instruction */
+  --blue-fill: #d8e6f7;
+  --blue-ink: #24497a;
+  --orange: #cf6a33;        /* executing instruction */
+  --orange-fill: #f6d8c3;
+  --orange-ink: #7f3610;
+  --peach: #fbe7d2;         /* active unit */
+  --red: #b23a2e;           /* result buses */
+  --gold: #b0842c;
+  --purple: #4d3d93;        /* commit */
+  --bar: #1767c2;
+  --serif: "STIX Two Text", "Latin Modern Roman", "Cambria", "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); font-size: 16px; line-height: 1.45;
+  padding-block: 16px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1680px; margin: 0 auto; display: grid; gap: 12px; }
+
+/* top bar */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.brand h1 { font-size: 36px; font-weight: 600; margin: 0; line-height: 1.1; }
+.brand p { font-size: 18px; color: #6c6b67; margin: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { font: 15px var(--serif); color: var(--ink); background: var(--sheet); border: 1px solid #b9b7b0; padding: 4px 12px; cursor: pointer; border-radius: 2px; }
+.tabs button[aria-selected=true] { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.tabs button:hover { border-color: var(--ink); }
+
+.panel { background: var(--sheet); border: 1px solid var(--hair); }
+.bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 28px; align-items: center; padding: 12px 18px; }
+@media (max-width: 860px) { .bar { grid-template-columns: minmax(0, 1fr); } }
+.cycle { display: flex; align-items: baseline; gap: 12px; min-width: 170px; }
+.cycle .k { font-size: 13px; letter-spacing: 0.12em; color: var(--muted); }
+.cycle .v { font-size: 32px; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; }
+.track { display: grid; gap: 6px; min-width: 0; }
+.progress { height: 8px; background: #e6e4de; }
+.progress i { display: block; height: 100%; width: 0; background: var(--bar); transition: width 0.3s ease; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls input[type=range] { flex: 1 1 160px; min-width: 120px; accent-color: var(--bar); }
+.controls .ends { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.ctl, select { font: 15px var(--serif); color: var(--ink); background: var(--sheet); border: 1px solid #b9b7b0; padding: 4px 12px; cursor: pointer; border-radius: 2px; }
+button.ctl:hover, select:hover { border-color: var(--ink); }
+button.play { background: var(--ink); color: var(--sheet); border-color: var(--ink); min-width: 74px; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+.nums { display: flex; gap: 22px; }
+.nums div { font-size: 13px; color: var(--muted); }
+.nums b { display: block; font-size: 24px; font-weight: 400; color: var(--purple); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.say { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 28px; align-items: start; padding: 0 18px 12px; }
+@media (max-width: 1100px) { .say { grid-template-columns: minmax(0, 1fr); } }
+.blurb { color: #6c6b67; font-size: 15px; margin: 0 0 2px; }
+.story { color: var(--gold); font-size: 17px; min-height: 2.9em; margin: 0; }
+.story b { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: #55534e; max-width: 640px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 22px; height: 14px; border: 1.5px solid; display: inline-block; }
+
+/* body: schematic + listing */
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; align-items: start; }
+@media (max-width: 1000px) { .body { grid-template-columns: minmax(0, 1fr); } }
+svg.schematic { display: block; width: 100%; height: auto; }
+.listing { padding: 12px 0 10px; min-width: 0; }
+.listing h2 { font-size: 17px; font-weight: 400; margin: 0 14px 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.listing h2 small { font-size: 13px; color: var(--muted); }
+.listing ol { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12px; }
+.listing li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 30px; gap: 6px; align-items: center; padding: 2px 10px 2px 8px; border-left: 4px solid transparent; transition: background-color 0.25s ease; }
+.listing li .pc { color: #a3a19b; font-size: 11px; text-align: right; }
+.listing li .asm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.listing li .n { color: var(--muted); font-size: 11px; text-align: right; }
+.listing li.s-fetch { border-left-color: var(--blue); }
+.listing li.s-fetch .asm { color: var(--blue-ink); }
+.listing li.s-wait { background: var(--blue-fill); border-left-color: var(--blue); }
+.listing li.s-wait .asm { color: var(--blue-ink); }
+.listing li.s-exec { background: var(--orange-fill); border-left-color: var(--orange); }
+.listing li.s-exec .asm { color: var(--orange-ink); }
+.listing li.s-done { background: #fff; border-left-color: #9c9a94; }
+.listing li.s-commit { border-left-color: var(--purple); }
+.listing li.s-commit .asm { color: var(--purple); }
+.listing li.s-squash { background: #f3d6d2; border-left-color: var(--red); }
+.listing li.s-squash .asm { color: var(--red); text-decoration: line-through; }
+.listing li.s-old { border-left-color: transparent; }
+.listing li.s-old .asm { color: #8f8aa8; }
+.listing .key { font-size: 13px; color: var(--muted); margin: 10px 14px 0; }
+.foot { color: var(--muted); font-size: 13px; margin: 0; }
+.foot code { font-family: var(--mono); font-size: 12px; }
+
+/* schematic */
+.blk { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.4; }
+.blk.well { fill: var(--well); }
+.blk.active { fill: var(--peach); stroke-width: 2.2; }
+.reg { fill: #fff; stroke: var(--ink); stroke-width: 1.1; }
+.slot { fill: #fff; stroke: var(--hair); stroke-width: 1; }
+.lbl { font-family: var(--serif); font-size: 15px; fill: var(--ink); }
+.lbl.big { font-size: 17px; }
+.lbl.small { font-size: 12.5px; fill: #6c6b67; }
+.lbl.it { font-style: italic; }
+.wire { fill: none; stroke: var(--wire); stroke-width: 1.1; }
+.wire.hot { stroke: var(--ink); stroke-width: 2.4; }
+.bus { fill: none; stroke: var(--red); stroke-width: 1.2; opacity: 0.55; }
+.bus.hot { stroke-width: 3; opacity: 1; }
+.chip { transition: transform 0.34s ease, opacity 0.3s ease; }
+.chip rect { stroke-width: 1.4; }
+.chip text { font-family: var(--mono); font-size: 11.5px; }
+.chip .tg { font-family: var(--serif); font-style: italic; font-size: 11px; }
+.chip.blue rect { fill: var(--blue-fill); stroke: var(--blue); }
+.chip.blue text { fill: var(--blue-ink); }
+.chip.orange rect { fill: var(--orange-fill); stroke: var(--orange); }
+.chip.orange text { fill: var(--orange-ink); }
+.chip.cdb rect { stroke: var(--red); stroke-width: 2.4; }
+.chip.done rect { fill: #fff; stroke: #9c9a94; }
+.chip.done text { fill: #55534e; }
+.chip.commit rect { fill: #fff; stroke: var(--purple); stroke-width: 2; }
+.chip.commit text { fill: var(--purple); }
+.chip.squash rect { fill: #f3d6d2; stroke: var(--red); }
+.chip.squash text { fill: var(--red); text-decoration: line-through; }
+.chip.gone { opacity: 0; }
+.chip.ghost rect { fill: none; stroke: var(--blue); stroke-dasharray: 3 2; }
+.chip.ghost text { fill: var(--blue-ink); }
+.opbox { stroke-width: 1.1; }
+.headptr { transition: transform 0.34s ease; }
+@media (prefers-reduced-motion: reduce) { .chip, .headptr, .progress i, .listing li { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>OTTER</h1>
+      <p>Two-wide out-of-order RV32IMAC core: <i>issue</i> when the operands are ready, <i>commit</i> in program order</p>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Program"></nav>
+  </header>
+
+  <section class="panel">
+    <div class="bar">
+      <div class="cycle"><span class="k">CYCLE</span><span class="v" id="cyc">t = 0</span></div>
+      <div class="track">
+        <div class="progress"><i id="prog"></i></div>
+        <div class="controls">
+          <button class="ctl" id="b-back" aria-label="Previous cycle">&lsaquo; step</button>
+          <button class="ctl play" id="b-play">Play</button>
+          <button class="ctl" id="b-next" aria-label="Next cycle">step &rsaquo;</button>
+          <select id="speed" aria-label="Speed">
+            <option value="1">1 cycle/s</option>
+            <option value="2" selected>2 cycles/s</option>
+            <option value="4">4 cycles/s</option>
+          </select>
+          <span class="ends" id="b0"></span>
+          <input id="scrub" type="range" min="0" max="0" value="0" aria-label="Cycle">
+          <span class="ends" id="b1"></span>
+        </div>
+      </div>
+      <div class="nums">
+        <div><b id="n-commit">0</b>committed</div>
+        <div><b id="n-ipc">0.00</b>IPC</div>
+        <div><b id="n-ooo">0</b>finished early</div>
+      </div>
+    </div>
+    <div class="say">
+      <div>
+        <p class="blurb" id="blurb"></p>
+        <p class="story" id="story" aria-live="polite"></p>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--blue-fill);border-color:var(--blue)"></i>waiting (dots: operands ready)</span>
+        <span><i class="sw" style="background:var(--orange-fill);border-color:var(--orange)"></i>executing</span>
+        <span><i class="sw" style="background:#fff;border-color:var(--red);border-width:2.4px"></i>result on a bus</span>
+        <span><i class="sw" style="background:#fff;border-color:#9c9a94"></i>finished, waits to commit</span>
+        <span><i class="sw" style="background:#fff;border-color:var(--purple);border-width:2px"></i>committed</span>
+        <span><i class="sw" style="background:#f3d6d2;border-color:var(--red)"></i>squashed</span>
+        <span><i class="sw" style="background:var(--peach);border-color:var(--ink);border-width:2px"></i>active unit</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="body">
+    <section class="panel" aria-label="Pipeline schematic">
+      <svg class="schematic" id="sch" viewBox="0 0 1440 1180" role="img" aria-label="Block diagram of the core with instructions moving through it"></svg>
+    </section>
+    <aside class="panel listing" aria-label="Program">
+      <h2>Program <small id="lst-note"></small></h2>
+      <ol id="listing"></ol>
+      <p class="key">&times;<i>n</i>: times committed so far. Rows are coloured by where that instruction is this cycle.</p>
+    </aside>
+  </div>
+
+  <p class="foot">Each frame is one clock cycle of the RTL in simulation (<code>tb/tb_core.sv +PIPE_TRACE</code>), drawn by <code>tools/pipeline_viz.py</code> from the programs in <code>software/viz_demo</code>. <i>t</i><sub>0</sub>&ndash;<i>t</i><sub>15</sub> are reorder-buffer entries, which are also the rename tags results are broadcast under. Keys: &larr; &rarr; step, space plays.</p>
+</div>
+
+<script type="application/json" id="trace">/*TRACE_JSON*/</script>
+<script>
+(function () {
+  const ALL = JSON.parse(document.getElementById("trace").textContent).programs;
+  let D, F, I;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("sch");
+  const g = (tag, attrs, parent, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    (parent || svg).append(e);
+    return e;
+  };
+
+  // ---- geometry (SVG user units) ----
+  const CH = 18;                             // chip height
+  const ROB_SIZE = 16;
+  const COL = { fetch: 20, fq: 222, dec: 396, rs: 590, ex: 810, arb: 1010, bus: 1110, rob: 1170 };
+  const W = { fetch: 172, fq: 150, dec: 168, rs: 186, ex: 168, arb: 70, rob: 250 };
+  const STATIONS = [
+    ["ALU", "ALU station", 8, 96],
+    ["BR", "Branch station", 4, 296],
+    ["MEM", "Memory queue", 8, 420],
+    ["MUL", "Multiply station", 2, 620],
+    ["DIV", "Divide station", 2, 732],
+    ["FADD", "FP add station", 2, 824],
+    ["FMUL", "FP multiply station", 2, 936],
+    ["FDIV", "FP divide station", 2, 1048],
+  ];
+  const ST = Object.fromEntries(STATIONS.map(([k, , n, y]) => [k, { n, y }]));
+  const slotY = (k, i) => ST[k].y + 26 + i * 21;
+  // Execution units, one row per station.
+  const UNITS = {
+    ALU0: { x: COL.ex, y: 118, w: W.ex, label: "ALU 0", slots: 1 },
+    ALU1: { x: COL.ex, y: 190, w: W.ex, label: "ALU 1", slots: 1 },
+    BR:   { x: COL.ex, y: 318, w: W.ex, label: "Branch unit", slots: 1 },
+    LSU:  { x: COL.ex, y: 446, w: W.ex, label: "Load/store unit", slots: 2, sub: "D-cache, store buffer" },
+    MUL:  { x: COL.ex, y: 620, w: W.ex, label: "Multiplier, 3 stages", slots: 3 },
+    DIV:  { x: COL.ex, y: 736, w: W.ex, label: "Divider", slots: 1, sub: "radix-2, ~34 cycles" },
+    FADD: { x: COL.ex, y: 824, w: W.ex, label: "FP adder, 3 stages", slots: 3 },
+    FMUL: { x: COL.ex, y: 936, w: W.ex, label: "FP multiplier, 3 stages", slots: 3 },
+    FDIV: { x: COL.ex, y: 1052, w: W.ex, label: "FP divider", slots: 1, sub: "a quotient bit a cycle, ~29" },
+  };
+  const LONG = ["MUL", "DIV", "FADD", "FMUL", "FDIV"];   // single-unit rows
+  const BUS_BOT = 1140;
+  const unitSlotY = (u, k) => u.y + 30 + k * 21;
+  const robY = t => 120 + t * 27;
+
+  // ---- static drawing ----
+  const wires = {};
+  const wire = (name, d) => { wires[name] = g("path", { d, class: "wire" }); return wires[name]; };
+  const arrowHead = (x, y, dir) => {
+    const s = 5, p = dir === "r" ? `${x},${y} ${x - 8},${y - s} ${x - 8},${y + s}` : `${x},${y} ${x - s},${y - 8} ${x + s},${y - 8}`;
+    g("polygon", { points: p, fill: "#4a4a4a" });
+  };
+  const clockMark = (x, y) => g("polyline", { points: `${x},${y - 6} ${x + 7},${y} ${x},${y + 6}`, fill: "none", stroke: "#2a2a2a", "stroke-width": 1.1 });
+  const label = (x, y, text, cls, anchor) => g("text", { x, y, class: "lbl " + (cls || ""), "text-anchor": anchor || "start" }, null, text);
+
+  // Wires first, so blocks sit on top of them.
+  wire("pc_ic", `M${COL.fetch + 86},152 L${COL.fetch + 86},196`);
+  wire("ic_fq", `M${COL.fetch + W.fetch},236 L${COL.fq - 10},236 L${COL.fq - 10},135 L${COL.fq},135`);
+  wire("fq_dec", `M${COL.fq + W.fq},150 L${COL.dec},150`);
+  for (const [k, , , y] of STATIONS)
+    wire("dec_" + k, `M${COL.dec + W.dec},200 L${COL.dec + W.dec + 10},200 L${COL.dec + W.dec + 10},${y + 40} L${COL.rs},${y + 40}`);
+  wire("rs_ALU0", `M${COL.rs + W.rs},${ST.ALU.y + 50} L${COL.ex},${UNITS.ALU0.y + 38}`);
+  wire("rs_ALU1", `M${COL.rs + W.rs},${ST.ALU.y + 110} L${COL.ex},${UNITS.ALU1.y + 38}`);
+  wire("rs_BR", `M${COL.rs + W.rs},${ST.BR.y + 50} L${COL.ex},${UNITS.BR.y + 38}`);
+  wire("rs_LSU", `M${COL.rs + W.rs},${ST.MEM.y + 60} L${COL.ex},${UNITS.LSU.y + 48}`);
+  for (const k of LONG) wire("rs_" + k, `M${COL.rs + W.rs},${ST[k].y + 40} L${COL.ex},${UNITS[k].y + 40}`);
+  for (const name of Object.keys(UNITS)) {
+    const u = UNITS[name];
+    wire("u_arb_" + name, `M${u.x + u.w},${u.y + 38} L${COL.arb},${Math.min(Math.max(u.y + 38, 160), 1050)}`);
+  }
+  // Three result buses: arbiter -> ROB, and back around to every station.
+  const busX = k => COL.bus + k * 14;
+  const buses = [0, 1, 2].map(k => {
+    const x = busX(k);
+    const d = `M${COL.arb + W.arb},${380 + k * 30} L${x},${380 + k * 30} L${x},110 M${x},${380 + k * 30} L${x},${BUS_BOT} ` +
+              `M${x},${BUS_BOT - k * 10} L${COL.rs - 26 + k * 6},${BUS_BOT - k * 10} L${COL.rs - 26 + k * 6},86`;
+    return g("path", { d, class: "bus" });
+  });
+  const busFeed = [0, 1, 2].map(k => g("path", { d: `M${busX(k)},${120 + k * 9} L${COL.rob},${120 + k * 9}`, class: "bus" }));
+  wire("commit_rf", `M${COL.rob + W.rob / 2},80 L${COL.rob + W.rob / 2},36 L${COL.dec + W.dec / 2},36 L${COL.dec + W.dec / 2},86`);
+  label(COL.dec + 210, 30, "commit: write the register file, free the rename tag", "small it");
+  label(COL.rs - 30, BUS_BOT + 26, "results also wake up waiting instructions in every station", "small it");
+
+  // Fetch
+  g("rect", { x: COL.fetch, y: 86, width: W.fetch, height: 270, class: "blk well" });
+  label(COL.fetch + 10, 106, "Fetch", "big");
+  g("rect", { x: COL.fetch + 20, y: 120, width: 132, height: 32, class: "reg" });
+  clockMark(COL.fetch + 20, 136);
+  const pcText = label(COL.fetch + 86, 141, "PC", "", "middle");
+  const icache = g("rect", { x: COL.fetch + 14, y: 196, width: 144, height: 80, class: "blk" });
+  label(COL.fetch + 86, 222, "I-cache", "", "middle");
+  label(COL.fetch + 86, 240, "16 lines + prefetch", "small", "middle");
+  const icState = label(COL.fetch + 86, 262, "", "small it", "middle");
+  g("rect", { x: COL.fetch + 14, y: 290, width: 144, height: 50, class: "blk" });
+  label(COL.fetch + 86, 312, "Branch predictor", "small", "middle");
+  label(COL.fetch + 86, 328, "gshare, BTB, RAS", "small", "middle");
+  arrowHead(COL.fetch + 86, 196, "d");
+
+  // Fetch queue (pipeline registers)
+  label(COL.fq, 106, "Fetch queue", "big");
+  [0, 1].forEach(i => {
+    g("rect", { x: COL.fq, y: 120 + i * 30, width: W.fq, height: 24, class: "reg" });
+    clockMark(COL.fq, 132 + i * 30);
+  });
+  label(COL.fq, 196, "two instructions per cycle", "small it");
+  arrowHead(COL.fq, 135, "r");
+
+  // Decode / rename
+  const decBlk = g("rect", { x: COL.dec, y: 86, width: W.dec, height: 180, class: "blk" });
+  label(COL.dec + 10, 106, "Decode & rename", "big");
+  label(COL.dec + 10, 178, "RVC expand, decode,", "small");
+  label(COL.dec + 10, 194, "rename table, register file", "small");
+  label(COL.dec + 10, 230, "allocates a ROB tag", "small it");
+  label(COL.dec + 10, 246, "and a station entry", "small it");
+  arrowHead(COL.dec, 150, "r");
+
+  // Reservation stations
+  for (const [k, title, n, y] of STATIONS) {
+    g("rect", { x: COL.rs, y, width: W.rs, height: 34 + n * 21, class: "blk well" });
+    label(COL.rs + 8, y + 18, title, "");
+    for (let i = 0; i < n; i++) g("rect", { x: COL.rs + 8, y: slotY(k, i), width: W.rs - 16, height: CH, class: "slot" });
+    arrowHead(COL.rs, y + 40, "r");
+  }
+
+  // Execution units
+  const unitBlk = {};
+  for (const [name, u] of Object.entries(UNITS)) {
+    if (unitBlk[u.label]) { unitBlk[name] = unitBlk[u.label]; continue; }
+    const h = 38 + u.slots * 21 + (u.sub ? 14 : 0);
+    const r = g("rect", { x: u.x, y: u.y, width: u.w, height: h, class: "blk" });
+    label(u.x + 8, u.y + 18, u.label, "");
+    if (u.sub) label(u.x + 8, u.y + h - 8, u.sub, "small");
+    unitBlk[name] = unitBlk[u.label] = r;
+    arrowHead(u.x, u.y + 38 + (name === "LSU" ? 10 : LONG.includes(name) ? 2 : 0), "r");
+  }
+  // Progress bars for the two iterative dividers.
+  const divBars = Object.fromEntries(["DIV", "FDIV"].map(k =>
+    [k, g("rect", { x: UNITS[k].x + 8, y: UNITS[k].y + 51, width: 0, height: 3, fill: "#b23a2e" })]));
+
+  // CDB arbiter (a mux)
+  g("path", { d: `M${COL.arb},150 L${COL.arb + W.arb},250 L${COL.arb + W.arb},960 L${COL.arb},1060 Z`, class: "blk" });
+  label(COL.arb + W.arb / 2, 400, "CDB", "", "middle");
+  label(COL.arb + W.arb / 2, 418, "arbiter", "small", "middle");
+  label(busX(0) - 4, 104, "CDB 0  1  2", "small it");
+
+  // Reorder buffer
+  g("rect", { x: COL.rob, y: 86, width: W.rob, height: ROB_SIZE * 27 + 46, class: "blk well" });
+  label(COL.rob + 10, 106, "Reorder buffer", "big");
+  for (let t = 0; t < ROB_SIZE; t++) {
+    g("rect", { x: COL.rob + 36, y: robY(t), width: W.rob - 46, height: CH + 4, class: "slot" });
+    label(COL.rob + 10, robY(t) + 16, "t" + t, "small it");
+  }
+  const robRows = g("g", {});
+  const head = g("g", { class: "headptr" });
+  g("rect", { x: -3, y: -3, width: W.rob - 40, height: CH + 10, fill: "none", stroke: "#b23a2e", "stroke-width": 1.8 }, head);
+  g("text", { x: W.rob - 50, y: -6, class: "lbl small it", fill: "#b23a2e", "text-anchor": "end" }, head, "head (oldest)");
+  const commitBox = g("rect", { x: COL.rob, y: 600, width: W.rob, height: 70, class: "blk" });
+  label(COL.rob + 10, 622, "Commit", "big");
+  label(COL.rob + 10, 642, "two per cycle, in program order", "small");
+  const retiredText = label(COL.rob + 10, 660, "", "small it");
+
+  // ---- chips ----
+  const chipsLayer = g("g", {});
+  const ghostLayer = g("g", {});
+  const shortLabel = (asm, width) => width >= 150 ? asm : asm.split(/[ ,]+/).slice(0, 2).join(" ");
+  function makeChip(id) {
+    const c = g("g", { class: "chip blue" }, chipsLayer);
+    c._rect = g("rect", { x: 0, y: 0, width: 150, height: CH, rx: 2 }, c);
+    g("text", { x: 5, y: 13, class: "tg" }, c, "t" + I[id].tag);
+    c._txt = g("text", { x: 24, y: 13 }, c, I[id].asm);
+    c._ops = [0, 1].map(() => g("rect", { x: 0, y: 5, width: 8, height: 8, class: "opbox" }, c));
+    c._check = g("text", { x: 0, y: 13, class: "tg", fill: "#4d3d93" }, c, "");
+    return c;
+  }
+  let chips = new Map();
+  function placeChip(id, p, animate) {
+    let c = chips.get(id);
+    if (!c) {
+      c = makeChip(id);
+      chips.set(id, c);
+      animate = false;
+    }
+    c.setAttribute("class", "chip " + p.cls);
+    if (!animate) c.style.transition = "none";
+    c.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    if (!animate) { void c.getBoundingClientRect(); c.style.transition = ""; }
+    c._rect.setAttribute("width", p.w);
+    c._txt.textContent = shortLabel(I[id].asm, p.w);
+    c._ops.forEach((o, k) => {
+      if (p.ops) {
+        o.setAttribute("x", p.w - 24 + k * 11);
+        o.style.fill = p.ops[k] ? "#3c77c2" : "#fff";
+        o.style.stroke = "#3c77c2";
+        o.style.display = "";
+      } else o.style.display = "none";
+    });
+    c._check.setAttribute("x", p.w - 14);
+    c._check.textContent = p.cls === "done" || p.cls === "commit" ? "✓" : "";
+  }
+
+  function placements(fi) {
+    const f = F[fi], out = new Map();
+    const set = (id, p) => { if (!out.has(id)) out.set(id, p); };
+    f.squash.forEach(id => set(id, { cls: "squash", keep: true }));
+    f.cdb.forEach(([id], k) => set(id, { x: COL.arb - 6, y: 270 + k * 22, w: 92, cls: "orange cdb" }));
+    for (const [unit, ids] of Object.entries(f.units)) {
+      const u = UNITS[unit] || UNITS.ALU0;
+      ids.forEach((id, k) => set(id, { x: u.x + 8, y: unitSlotY(u, k), w: u.w - 16, cls: "orange" }));
+    }
+    for (const [k] of STATIONS)
+      (f.rs[k] || []).forEach(([id, r1, r2], i) => set(id, { x: COL.rs + 8, y: slotY(k, i), w: W.rs - 16, cls: "blue", ops: [r1, r2] }));
+    f.disp.forEach((id, k) => set(id, { x: COL.dec + 10, y: 118 + k * 24, w: W.dec - 20, cls: "blue" }));
+    f.commit.forEach(id => set(id, { x: COL.rob + 37, y: robY(I[id].tag) + 2, w: W.rob - 48, cls: "commit" }));
+    f.rob.forEach(([tag, id, done]) => set(id, { x: COL.rob + 37, y: robY(tag) + 2, w: W.rob - 48, cls: done ? "done" : "blue" }));
+    return out;
+  }
+
+  // ---- program listing ----
+  const listEl = document.getElementById("listing");
+  let rows = new Map();          // pc -> li
+  let byPc = new Map();          // pc -> dynamic instruction ids, oldest first
+  function buildListing() {
+    listEl.textContent = "";
+    rows = new Map();
+    byPc = new Map();
+    I.forEach((inst, id) => { if (!byPc.has(inst.pc)) byPc.set(inst.pc, []); byPc.get(inst.pc).push(id); });
+    // The program up to the last instruction the trace reaches.
+    const lastPc = Math.max(...I.map(i => i.pc));
+    for (const [pc, text] of D.program) {
+      if (pc > lastPc) break;
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="pc">${pc.toString(16)}</span><span class="asm"></span><span class="n"></span>`;
+      li.querySelector(".asm").textContent = text;
+      listEl.append(li);
+      rows.set(pc, li);
+    }
+    document.getElementById("lst-note").textContent = `${rows.size} instructions, ${I.length} executed`;
+  }
+  // Row colours come from the same placement as the chips, so the listing and
+  // the diagram always agree; the count is how many copies have committed.
+  const ROW = { squash: "s-squash", orange: "s-exec", "orange cdb": "s-exec", blue: "s-wait", done: "s-done", commit: "s-commit" };
+  function renderListing(f, place) {
+    const now = new Map();
+    for (const [id, p] of place) {
+      const pc = I[id].pc;
+      if (!now.has(pc) || now.get(pc)[0] < id) now.set(pc, [id, ROW[p.cls]]);
+    }
+    const fetched = new Set(f.fq.filter(Boolean).map(q => q[0]));
+    for (const [pc, li] of rows) {
+      const n = (byPc.get(pc) || []).filter(id => I[id].commit !== null && I[id].commit <= f.c).length;
+      li.className = now.has(pc) ? now.get(pc)[1] : fetched.has(pc) ? "s-fetch" : n ? "s-commit s-old" : "";
+      li.querySelector(".n").textContent = n ? "\u00d7" + n : "";
+    }
+  }
+
+  // ---- narration ----
+  // The station an instruction goes to, from its mnemonic (for the "station full" note).
+  function stationOf(asm) {
+    const op = asm.split(" ")[0];
+    if (/^fmul/.test(op)) return "FMUL";
+    if (/^f(add|sub)/.test(op)) return "FADD";
+    if (/^fdiv/.test(op)) return "FDIV";
+    if (/^mul/.test(op)) return "MUL";
+    if (/^(div|rem)/.test(op)) return "DIV";
+    return null;
+  }
+  function narrate(fi) {
+    const f = F[fi], prev = F[fi - 1];
+    const name = id => `<b>${I[id].asm}</b>`;
+    const say = [];
+    if (f.imiss && !f.disp.length && !f.rob.length) say.push("The I-cache misses on the first line and refills it from block RAM.");
+    say.push(...f.events.map(e => e.replace(/^Mispredicted branch at (.*?):/, "The branch <b>$1</b> was mispredicted:") + "."));
+    for (const [unit, id] of f.iss) {
+      if (unit === "DIV") say.push(`${name(id)} enters the divider, about 34 cycles. Independent instructions keep executing around it.`);
+      if (unit === "MUL") say.push(`${name(id)} enters the 3-stage multiplier.`);
+      if (unit === "FDIV") say.push(`${name(id)} enters the FP divider, about 29 cycles. Independent instructions keep executing around it.`);
+      if (unit === "FADD") say.push(`${name(id)} enters the 3-stage FP adder.`);
+      if (unit === "FMUL") say.push(`${name(id)} enters the 3-stage FP multiplier.`);
+    }
+    const miss = f.iss.filter(([u, id]) => u === "LSU" && I[id].complete !== null && I[id].complete - I[id].issue > 4);
+    if (miss.length) say.push(`${miss.map(([, id]) => name(id)).join(" and ")} ${miss.length > 1 ? "miss" : "misses"} the D-cache; the line is refilled from memory.`);
+    if (f.count === ROB_SIZE && (!prev || prev.count < ROB_SIZE))
+      say.push("The reorder buffer is full: decode stops until the oldest instruction commits.");
+    // Decode also stops when the next instruction's station has no free entry.
+    const nextUp = f.fq[0] && stationOf(f.fq[0][1]);
+    if (!f.disp.length && f.count < ROB_SIZE && nextUp && (f.rs[nextUp] || []).length >= ST[nextUp].n &&
+        (!prev || prev.disp.length))
+      say.push(`The ${STATIONS.find(st => st[0] === nextUp)[1].replace(/\b([A-Z])(?=[a-z])/g, c => c.toLowerCase())} is full: <b>${f.fq[0][1]}</b> waits in decode for a free entry.`);
+    if (f.cdb.length) {
+      const woke = [];
+      const next = F[fi + 1];
+      if (next) for (const st of Object.values(next.rs)) for (const [id, r1, r2] of st) {
+        const before = Object.values(f.rs).flat().find(e => e[0] === id);
+        if (before && ((r1 && !before[1]) || (r2 && !before[2]))) woke.push(name(id));
+      }
+      say.push(`On the CDB: ${f.cdb.map(([id]) => name(id)).join(", ")}` + (woke.length ? `, which wakes ${woke.join(", ")}.` : "."));
+    }
+    if (f.commit.length === 2) say.push(`${name(f.commit[0])} and ${name(f.commit[1])} commit together.`);
+    else if (f.commit.length === 1) say.push(`${name(f.commit[0])} commits.`);
+    if (!say.length) {
+      const div = f.units.DIV, fdiv = f.units.FDIV, lsu = f.units.LSU;
+      if (div && div.length) say.push(`The divider is still working on ${name(div[0])}. Everything behind it that could run has finished and waits, in order, in the reorder buffer.`);
+      else if (fdiv && fdiv.length) say.push(`The FP divider is still working on ${name(fdiv[0])}, one quotient bit per cycle.`);
+      else if (lsu && lsu.length) say.push(`${name(lsu[0])} is waiting for its cache line.`);
+      else if (f.disp.length) say.push(`Decoded and renamed: ${f.disp.map(name).join(", ")}.`);
+      else say.push("Waiting.");
+    }
+    return say.join(" ");
+  }
+
+  // ---- render ----
+  const scrub = document.getElementById("scrub");
+  let cur = -1, gen = 0, firstDispatch = 0;
+  function render(fi, animate) {
+    const f = F[fi];
+    const place = placements(fi);
+    const myGen = gen;
+    for (const [id, c] of chips) {
+      if (!place.has(id)) {
+        c.classList.add("gone");
+        setTimeout(() => {
+          if (gen === myGen && !placements(cur).has(id) && c.isConnected) { c.remove(); chips.delete(id); }
+        }, animate ? 360 : 0);
+      }
+    }
+    for (const [id, p] of place) {
+      if (p.keep) {
+        const c = chips.get(id);
+        if (c) c.setAttribute("class", "chip squash");
+        continue;
+      }
+      placeChip(id, p, animate);
+    }
+
+    // Fetch stage.
+    pcText.textContent = `PC = 0x${f.pc.toString(16)}`;
+    icState.textContent = f.imiss ? "miss: refilling" : f.fetch ? "hit" : "idle";
+    icache.setAttribute("class", "blk" + (f.fetch || f.imiss ? " active" : ""));
+    // Fetch-queue entries not being decoded this cycle are shown as outlines.
+    ghostLayer.textContent = "";
+    f.fq.forEach((q, i) => {
+      if (!q || f.disp.some(id => I[id].pc === q[0])) return;
+      const c = g("g", { class: "chip ghost", transform: `translate(${COL.fq + 6},${123 + i * 30})` }, ghostLayer);
+      g("rect", { x: 0, y: 0, width: W.fq - 12, height: CH, rx: 2 }, c);
+      g("text", { x: 6, y: 13 }, c, q[1]);
+    });
+    decBlk.setAttribute("class", "blk" + (f.disp.length ? " active" : ""));
+
+    // Units glow when they hold an instruction.
+    const busy = new Set(Object.keys(f.units).map(u => (UNITS[u] || UNITS.ALU0).label));
+    for (const [name, u] of Object.entries(UNITS)) unitBlk[name].setAttribute("class", "blk" + (busy.has(u.label) ? " active" : ""));
+    for (const [k, bar] of Object.entries(divBars)) {
+      if (f.units[k] && f.units[k].length) {
+        const inst = I[f.units[k][0]];
+        const frac = inst.complete ? Math.min(1, (f.c - inst.issue) / Math.max(1, inst.complete - inst.issue)) : 0.5;
+        bar.setAttribute("width", (UNITS[k].w - 16) * frac);
+      } else bar.setAttribute("width", 0);
+    }
+
+    // Wires that carry something this cycle.
+    for (const w of Object.values(wires)) w.setAttribute("class", "wire");
+    const hot = n => wires[n] && wires[n].setAttribute("class", "wire hot");
+    if (f.fetch) { hot("pc_ic"); hot("ic_fq"); }
+    if (f.disp.length) hot("fq_dec");
+    const nextF = F[fi + 1];
+    if (nextF) for (const [k] of STATIONS) if ((nextF.rs[k] || []).some(([id]) => f.disp.includes(id))) hot("dec_" + k);
+    for (const [unit] of f.iss) hot("rs_" + unit);
+    f.cdb.forEach(([id]) => hot("u_arb_" + (I[id].unit || "ALU0")));
+    buses.forEach((b, k) => b.setAttribute("class", "bus" + (k < f.cdb.length ? " hot" : "")));
+    busFeed.forEach((b, k) => b.setAttribute("class", "bus" + (k < f.cdb.length ? " hot" : "")));
+    if (f.commit.length) hot("commit_rf");
+    commitBox.setAttribute("class", "blk" + (f.commit.length ? " active" : ""));
+    head.style.transform = `translate(${COL.rob + 36}px, ${robY(f.head)}px)`;
+    // ROB entries whose instruction is drawn elsewhere (a station, a unit)
+    // still occupy their row: name them faintly there.
+    robRows.textContent = "";
+    for (const [tag, id] of f.rob) {
+      const p = place.get(id);
+      if (p && p.x === COL.rob + 37) continue;
+      g("text", { x: COL.rob + 44, y: robY(tag) + 15, "font-family": "IBM Plex Mono, monospace", "font-size": 11, fill: "#a3a19b" }, robRows, I[id].asm + "  …");
+    }
+    retiredText.textContent = `${f.committed} instructions retired`;
+
+    // Top bar and listing.
+    document.getElementById("cyc").textContent = "t = " + f.c;
+    document.getElementById("prog").style.width = `${(fi / Math.max(1, F.length - 1)) * 100}%`;
+    document.getElementById("story").innerHTML = narrate(fi);
+    document.getElementById("n-commit").textContent = f.committed;
+    document.getElementById("n-ipc").textContent = (f.committed / Math.max(1, f.c - firstDispatch + 1)).toFixed(2);
+    document.getElementById("n-ooo").textContent = f.ooo;
+    renderListing(f, place);
+    scrub.value = fi;
+    cur = fi;
+  }
+
+  // ---- program switching ----
+  const tabs = document.getElementById("tabs");
+  ALL.forEach((p, k) => {
+    const b = document.createElement("button");
+    b.textContent = p.title;
+    b.setAttribute("role", "tab");
+    b.addEventListener("click", () => { stop(); load(k); });
+    tabs.append(b);
+  });
+  function load(k) {
+    gen++;
+    D = ALL[k]; F = D.frames; I = D.insts;
+    chips = new Map();
+    chipsLayer.textContent = "";
+    [...tabs.children].forEach((b, j) => b.setAttribute("aria-selected", j === k ? "true" : "false"));
+    document.getElementById("blurb").textContent = D.blurb;
+    document.getElementById("b0").textContent = "t = " + F[0].c;
+    document.getElementById("b1").textContent = "t = " + F[F.length - 1].c;
+    scrub.max = F.length - 1;
+    firstDispatch = (F.find(f => f.disp.length) || F[0]).c;
+    buildListing();
+    render(0, false);
+  }
+
+  // ---- controls ----
+  const play = document.getElementById("b-play");
+  const speed = document.getElementById("speed");
+  let timer = null;
+  function stop() { clearInterval(timer); timer = null; play.textContent = "Play"; }
+  function start() {
+    if (cur >= F.length - 1) render(0, false);
+    play.textContent = "Pause";
+    timer = setInterval(() => { if (cur >= F.length - 1) stop(); else render(cur + 1, true); }, 1000 / Number(speed.value));
+  }
+  play.addEventListener("click", () => timer ? stop() : start());
+  speed.addEventListener("change", () => { if (timer) { stop(); start(); } });
+  document.getElementById("b-next").addEventListener("click", () => { stop(); if (cur < F.length - 1) render(cur + 1, true); });
+  document.getElementById("b-back").addEventListener("click", () => { stop(); if (cur > 0) render(cur - 1, false); });
+  scrub.addEventListener("input", () => { stop(); render(Number(scrub.value), false); });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight") { e.preventDefault(); stop(); if (cur < F.length - 1) render(cur + 1, true); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); stop(); if (cur > 0) render(cur - 1, false); }
+    else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); timer ? stop() : start(); }
+  });
+
+  // #k or #k/c in the URL opens program k at cycle c. Otherwise open the
+  // overview on a busy cycle so the still frame shows the idea: the divide
+  // in flight with finished work queued behind it.
+  const [hk, hc] = location.hash.slice(1).split("/").map(Number);
+  load(hk >= 0 && hk < ALL.length ? hk : 0);
+  const at = F.findIndex(f => f.c === hc);
+  const showcase = F.findIndex(f => f.units.DIV && f.units.DIV.length && f.count === ROB_SIZE);
+  if (at >= 0) render(at, false);
+  else if (!hk && showcase >= 0) render(showcase, false);
+})();
+</script>

@@ -3,7 +3,7 @@
 // flushes, checked every cycle against an independent behavioral model for
 // each replacement policy (exact victim choice included).
 //
-//   iverilog -g2012 -o out/tb_cache_tags.vvp cache_tags.sv tb_cache_tags.sv
+//   iverilog -g2012 -o out/tb_cache_tags.vvp rtl/mem/cache_tags.sv tb/tb_cache_tags.sv
 //   vvp -n out/tb_cache_tags.vvp
 module tb_cache_tags;
     localparam int LINES = 16;

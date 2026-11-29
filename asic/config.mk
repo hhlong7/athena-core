@@ -7,7 +7,7 @@ export PLATFORM ?= nangate45
 ROOT := $(abspath $(dir $(DESIGN_CONFIG))..)
 
 # Everything in rtl.f except the memories and MMIO block, which stay outside.
-export VERILOG_FILES = $(addprefix $(ROOT)/,$(filter-out imem.sv otter_memory_v1_07.sv OTTER_MMIO.sv,$(shell grep '\.sv' $(ROOT)/rtl.f))) \
+export VERILOG_FILES = $(addprefix $(ROOT)/,$(filter-out rtl/mem/imem.sv rtl/mem/otter_memory_v1_07.sv rtl/mem/OTTER_MMIO.sv,$(shell grep '\.sv' $(ROOT)/rtl.f))) \
     $(ROOT)/asic/otter_core_asic.sv
 export SYNTH_HDL_FRONTEND = slang
 export VERILOG_DEFINES = -D OTTER_ASIC -D OTTER_ASIC_SYNTH

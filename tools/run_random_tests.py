@@ -39,12 +39,12 @@ LOG_DIR = pathlib.Path(LOG_DIR_ENV) if LOG_DIR_ENV else None
 # The RTL file list is shared by every flow; see rtl.f.
 SIM_SOURCES = [
     *(line.strip() for line in (ROOT / "rtl.f").read_text().splitlines() if line.strip()),
-    "tb_core.sv",
+    "tb/tb_core.sv",
 ]
 
 STOREBUF_SOURCES = [
-    "StoreBuffer.sv",
-    "tb_store_buffer.sv",
+    "rtl/mem/StoreBuffer.sv",
+    "tb/tb_store_buffer.sv",
 ]
 
 REGS = [
@@ -986,10 +986,10 @@ def main() -> int:
     random_cov = Counter()
 
     run_unit_tb("store-buffer", STOREBUF_SOURCES, "TB_STORE_BUFFER PASS")
-    run_unit_tb("cache-tags", ["cache_tags.sv", "tb_cache_tags.sv"], "TB_CACHE_TAGS PASS")
-    run_unit_tb("fp-units", ["fpu_pkg.sv", "fp_adder.sv", "fp_multiplier.sv", "fp_divider.sv",
-                             "tb_fpu_units.sv"], "TB_FPU PASS", vectors=30000)
-    run_unit_tb("int-mul-div", ["IntDivider.sv", "IntMultiplier.sv", "tb_int_units.sv"], "TB_INT PASS")
+    run_unit_tb("cache-tags", ["rtl/mem/cache_tags.sv", "tb/tb_cache_tags.sv"], "TB_CACHE_TAGS PASS")
+    run_unit_tb("fp-units", ["rtl/pkg/fpu_pkg.sv", "rtl/exec/fp_adder.sv", "rtl/exec/fp_multiplier.sv",
+                             "rtl/exec/fp_divider.sv", "tb/tb_fpu_units.sv"], "TB_FPU PASS", vectors=30000)
+    run_unit_tb("int-mul-div", ["rtl/exec/IntDivider.sv", "rtl/exec/IntMultiplier.sv", "tb/tb_int_units.sv"], "TB_INT PASS")
     compile_sim()
 
     with tempfile.TemporaryDirectory(prefix="otter_random_") as tmpdir:

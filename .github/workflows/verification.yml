@@ -75,7 +75,7 @@ jobs:
             -Wno-BLKSEQ \
             -Wno-LATCH \
             -f rtl.f \
-            tb_core.sv
+            tb/tb_core.sv
 
       # CI is set on GitHub runners, so the flow requires Spike and GNU
       # binutils here instead of skipping the lockstep and assembler checks.

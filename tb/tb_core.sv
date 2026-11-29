@@ -10,6 +10,11 @@
 //   +VERBOSE_LSU                  print store-buffer and atomic events
 //   +VERBOSE_MMIO                 print every MMIO write
 //   +STATS                        machine-readable TB lines instead of the report
+//   +PIPE_TRACE=file              one JSON line per cycle with the pipeline's
+//                                 state (fetch queue, dispatch, stations,
+//                                 issue, execution, CDBs, ROB, commit) for
+//                                 tools/pipeline_viz.py; +PIPE_TRACE_MAX=N
+//                                 stops tracing after N cycles (default 400)
 module tb_core;
     import ooo_pkg::*;
 
@@ -58,14 +63,51 @@ module tb_core;
     int commit_fd = 0;
     string commit_log_path;
 
+`ifdef OTTER_ASIC
+    // The ASIC block has its memories outside; put the same ones around it.
+    logic [31:0] imem_addr, ipre_addr, mem_addr, mem_din, mem_dout;
+    logic [26:0] imem_line, ipre_line;
+    logic [255:0] imem_words, ipre_words;
+    logic mem_rden, mem_we, mem_sign, mem_timer_int;
+    logic [1:0] mem_size;
+
+    imem IMEM_OUTSIDE (.CLK(clk), .a(imem_addr), .snoop_we(mem_we), .snoop_addr(mem_addr),
+        .snoop_wdata(mem_din), .snoop_size(mem_size), .line_q(imem_line),
+        .w0(imem_words[31:0]), .w1(imem_words[63:32]), .w2(imem_words[95:64]), .w3(imem_words[127:96]),
+        .w4(imem_words[159:128]), .w5(imem_words[191:160]), .w6(imem_words[223:192]), .w7(imem_words[255:224]));
+    imem IPRE_OUTSIDE (.CLK(clk), .a(ipre_addr), .snoop_we(mem_we), .snoop_addr(mem_addr),
+        .snoop_wdata(mem_din), .snoop_size(mem_size), .line_q(ipre_line),
+        .w0(ipre_words[31:0]), .w1(ipre_words[63:32]), .w2(ipre_words[95:64]), .w3(ipre_words[127:96]),
+        .w4(ipre_words[159:128]), .w5(ipre_words[191:160]), .w6(ipre_words[223:192]), .w7(ipre_words[255:224]));
+    Memory OTTER_MEMORY (.MEM_RST(reset), .MEM_CLK(clk), .MEM_RDEN2(mem_rden), .MEM_WE2(mem_we),
+        .MEM_ADDR2(mem_addr), .MEM_DIN2(mem_din), .MEM_SIZE(mem_size), .MEM_SIGN(mem_sign),
+        .IO_IN(iobus_in), .IO_WR(iobus_wr), .MEM_DOUT2(mem_dout), .MEM_TIMER_INTERRUPT(mem_timer_int));
+    assign iobus_out = mem_din;
+    assign iobus_addr = mem_addr;
+    `define TB_MEMORY OTTER_MEMORY
+`else
+    `define TB_MEMORY dut.OTTER_MEMORY
+`endif
+
     OTTER_MCU dut (
         .CLK(clk),
         .INTR(1'b0),
         .RESET(reset),
         .IOBUS_IN(iobus_in),
+`ifdef OTTER_ASIC
+        .IOBUS_WR(),
+        .IOBUS_OUT(),
+        .IOBUS_ADDR(),
+        .IMEM_ADDR(imem_addr), .IPRE_ADDR(ipre_addr),
+        .IMEM_LINE(imem_line), .IPRE_LINE(ipre_line),
+        .IMEM_WORDS(imem_words), .IPRE_WORDS(ipre_words),
+        .MEM_RDEN(mem_rden), .MEM_WE(mem_we), .MEM_ADDR(mem_addr), .MEM_DIN(mem_din),
+        .MEM_SIZE(mem_size), .MEM_SIGN(mem_sign), .MEM_DOUT(mem_dout), .MEM_TIMER_INT(mem_timer_int),
+`else
         .IOBUS_WR(iobus_wr),
         .IOBUS_OUT(iobus_out),
         .IOBUS_ADDR(iobus_addr),
+`endif
         .LOAD_EN(1'b0),
         .LOAD_WE(1'b0),
         .LOAD_RE(1'b0),
@@ -162,6 +204,118 @@ module tb_core;
     end
 
     // ---- Event counting and checks -------------------------------------------
+    // ---- pipeline trace (+PIPE_TRACE) -------------------------------------------
+    // Sampled at the falling edge, when every signal of the cycle has settled.
+    int pipe_fd = 0;
+    int pipe_max = 400;
+    initial begin
+        string pipe_file;
+        if ($value$plusargs("PIPE_TRACE=%s", pipe_file))
+            pipe_fd = $fopen(pipe_file, "w");
+        void'($value$plusargs("PIPE_TRACE_MAX=%d", pipe_max));
+    end
+
+    function automatic string trace_entry(input string unit, input int tag);
+        return $sformatf("[\"%s\",%0d]", unit, tag);
+    endfunction
+
+    `define TRACE_RS(rs, name) \
+        s = {s, (s_first ? "" : ","), "\"", name, "\":["}; \
+        s_first = 0; \
+        first = 1; \
+        for (int i = 0; i < $size(rs.slots); i++) \
+            if (rs.slots[i].valid) begin \
+                s = {s, (first ? "" : ","), $sformatf("[%0d,%0d,%0d]", rs.slots[i].tag, \
+                     rs.slots[i].src1_ready, rs.slots[i].src2_ready)}; \
+                first = 0; \
+            end \
+        s = {s, "]"};
+
+    `define TRACE_ADD(list, item) \
+        list = {list, (list == "" ? "" : ","), item};
+
+    always @(negedge clk) begin
+        if (pipe_fd != 0 && !reset && cycle_count < pipe_max) begin
+            string s, d, iss, ex, cdb, cm;
+            bit first, s_first;
+            logic [15:0] done_bits;
+
+            d = "";
+            if (dut.dispatch0)
+                `TRACE_ADD(d, $sformatf("[%0d,%0d,%0d]", dut.tag0, dut.if_id.pc, dut.if_id.ir))
+            if (dut.dispatch1)
+                `TRACE_ADD(d, $sformatf("[%0d,%0d,%0d]", dut.tag1, dut.if1_if2.pc, dut.if1_if2.ir))
+
+            // Instructions starting execution this cycle.
+            iss = "";
+            if (dut.alu_issue) `TRACE_ADD(iss, trace_entry("ALU0", dut.alu_sel.tag))
+            if (dut.alu1_issue) `TRACE_ADD(iss, trace_entry("ALU1", dut.alu1_sel.tag))
+            if (dut.br_issue) `TRACE_ADD(iss, trace_entry("BR", dut.br_sel.tag))
+            if (dut.OTTER_LSU.head_take) `TRACE_ADD(iss, trace_entry("LSU", dut.OTTER_LSU.head.tag))
+            if (dut.imul_issue && dut.imul_advance) `TRACE_ADD(iss, trace_entry("MUL", dut.imul_e.tag))
+            if (dut.idiv_start) `TRACE_ADD(iss, trace_entry("DIV", dut.idiv_e.tag))
+            if (dut.fadd_issue && dut.fadd_advance) `TRACE_ADD(iss, trace_entry("FADD", dut.fadd_e.tag))
+            if (dut.fmul_issue && dut.fmul_advance) `TRACE_ADD(iss, trace_entry("FMUL", dut.fmul_e.tag))
+            if (dut.fdiv_start) `TRACE_ADD(iss, trace_entry("FDIV", dut.fdiv_e.tag))
+
+            // Instructions inside a unit (executing, or holding a result).
+            ex = "";
+            if (dut.alu_e.valid) `TRACE_ADD(ex, trace_entry("ALU0", dut.alu_e.tag))
+            if (dut.alu1_e.valid) `TRACE_ADD(ex, trace_entry("ALU1", dut.alu1_e.tag))
+            if (dut.br_e.valid) `TRACE_ADD(ex, trace_entry("BR", dut.br_e.tag))
+            if (dut.OTTER_LSU.ld.valid && !dut.OTTER_LSU.ld.squashed)
+                `TRACE_ADD(ex, trace_entry("LSU", dut.OTTER_LSU.ld.tag))
+            if (dut.OTTER_LSU.out_q.valid) `TRACE_ADD(ex, trace_entry("LSU", dut.OTTER_LSU.out_q.tag))
+            if (dut.imul_live1) `TRACE_ADD(ex, trace_entry("MUL", dut.imul_tag1))
+            if (dut.imul_live2) `TRACE_ADD(ex, trace_entry("MUL", dut.imul_tag2))
+            if (dut.imul_live3 && dut.imul_valid) `TRACE_ADD(ex, trace_entry("MUL", dut.imul_tag3))
+            if (dut.idiv_busy) `TRACE_ADD(ex, trace_entry("DIV", dut.idiv_tag))
+            if (dut.fadd_live1) `TRACE_ADD(ex, trace_entry("FADD", dut.fadd_tag1))
+            if (dut.fadd_live2) `TRACE_ADD(ex, trace_entry("FADD", dut.fadd_tag2))
+            if (dut.fadd_live3 && dut.fadd_valid) `TRACE_ADD(ex, trace_entry("FADD", dut.fadd_tag3))
+            if (dut.fmul_live1) `TRACE_ADD(ex, trace_entry("FMUL", dut.fmul_tag1))
+            if (dut.fmul_live2) `TRACE_ADD(ex, trace_entry("FMUL", dut.fmul_tag2))
+            if (dut.fmul_live3 && dut.fmul_valid) `TRACE_ADD(ex, trace_entry("FMUL", dut.fmul_tag3))
+            if (dut.fdiv_busy) `TRACE_ADD(ex, trace_entry("FDIV", dut.fdiv_tag))
+
+            cdb = "";
+            if (dut.cdb0.valid) `TRACE_ADD(cdb, $sformatf("[%0d,%0d]", dut.cdb0.tag, dut.cdb0.value))
+            if (dut.cdb1.valid) `TRACE_ADD(cdb, $sformatf("[%0d,%0d]", dut.cdb1.tag, dut.cdb1.value))
+            if (dut.cdb2.valid) `TRACE_ADD(cdb, $sformatf("[%0d,%0d]", dut.cdb2.tag, dut.cdb2.value))
+
+            cm = "";
+            if (dut.commit0) `TRACE_ADD(cm, $sformatf("%0d", dut.rob_head))
+            if (dut.commit1) `TRACE_ADD(cm, $sformatf("%0d", ooo_pkg::tag_t'(dut.rob_head + 1'b1)))
+
+            done_bits = '0;
+            for (int i = 0; i < $size(dut.OTTER_ROB.entries); i++)
+                done_bits[i] = dut.OTTER_ROB.entries[i].valid && dut.OTTER_ROB.entries[i].done;
+
+            s = "";
+            s_first = 1;
+            `TRACE_RS(dut.RS_ALU, "ALU")
+            `TRACE_RS(dut.RS_BR, "BR")
+            `TRACE_RS(dut.OTTER_LSU.MEMQ, "MEM")
+            `TRACE_RS(dut.RS_IMUL, "MUL")
+            `TRACE_RS(dut.RS_IDIV, "DIV")
+            `TRACE_RS(dut.RS_FADD, "FADD")
+            `TRACE_RS(dut.RS_FMUL, "FMUL")
+            `TRACE_RS(dut.RS_FDIV, "FDIV")
+
+            $fwrite(pipe_fd, "{\"c\":%0d,\"pc\":%0d,\"fh\":%0d,\"miss\":%0d,\"fq\":[%0d,%0d],\"d\":[%s],\"rs\":{%s},\"iss\":[%s],\"ex\":[%s],\"cdb\":[%s],\"rob\":[%0d,%0d,%0d],\"cm\":[%s],\"rec\":%0d,\"fl\":%0d}\n",
+                     cycle_count,
+                     dut.pc_out, dut.hit, dut.miss || dut.pc_stall_cache,
+                     dut.if_id.valid ? int'(dut.if_id.pc) : -1,
+                     dut.if1_if2.valid ? int'(dut.if1_if2.pc) : -1,
+                     d, s, iss, ex, cdb,
+                     dut.rob_head, dut.rob_count, done_bits, cm,
+                     dut.branch_recover ? int'(dut.recover_tag) : -1,
+                     dut.flush);
+        end
+    end
+    `undef TRACE_RS
+    `undef TRACE_ADD
+
     always @(posedge clk) begin
         cycle_count <= cycle_count + 1;
         if (!reset) begin
@@ -181,7 +335,7 @@ module tb_core;
             if (dut.atomic_commit_valid) begin
                 logic [31:0] expected;
                 expected = dut.atomic_commit_write ? dut.atomic_commit_new_word : dut.atomic_commit_old_word;
-                if (dut.OTTER_MEMORY.memory[dut.atomic_commit_addr[15:2]] !== expected) begin
+                if (`TB_MEMORY.memory[dut.atomic_commit_addr[15:2]] !== expected) begin
                     $display("ATOMIC_VERIFY_FAIL addr=0x%08x expected=0x%08x", dut.atomic_commit_addr, expected);
                     $fatal(1);
                 end
@@ -292,7 +446,7 @@ module tb_core;
     // ---- MMIO monitor (pass/fail via the seven-segment register) -------------
     always @(posedge clk) begin
         #1;
-        if (dut.OTTER_MEMORY.IO_WR) begin
+        if (`TB_MEMORY.IO_WR) begin
             if (dut.mem_addr2_dc == LEDS_ADDR) begin
                 last_leds <= dut.mem_din2_dc;
                 if (verbose_mmio)

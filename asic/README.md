@@ -2,8 +2,8 @@
 
 The OTTER core (with its caches) through an RTL-to-layout flow using open tools:
 [OpenROAD-Flow-Scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts)
-(Yosys, OpenROAD, OpenSTA) on the NanGate45 45 nm educational library. This is
-an implementation study: nothing is manufactured, and open-library results are
+(Yosys, OpenROAD, OpenSTA) on the NanGate45 45 nm educational library. The phases and what is left: [docs/ASIC_PLAN.md](../docs/ASIC_PLAN.md).
+This is an implementation study: nothing is manufactured, and open-library results are
 not sign-off quality.
 
 ## Running it
@@ -26,7 +26,7 @@ memories, data memory and MMIO block stay outside and connect through 735 pins
 at the same timing as the instances they replace, which keeps a behavioral
 memory usable around the block.
 
-- `OTTER_ASIC` moves the memories out to ports. `tb_core.sv` puts the same
+- `OTTER_ASIC` moves the memories out to ports. `tb/tb_core.sv` puts the same
   memories around the block in this mode, so lockstep and regression run on it.
 - `OTTER_ASIC_SYNTH` also drops `initial` blocks and simulation checks, which a
   chip cannot have. The registers, branch tables and ROB banks then power up

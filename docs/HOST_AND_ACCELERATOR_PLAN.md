@@ -2,7 +2,10 @@
 
 Status: step 1 (host bridge) is implemented and verified in simulation
 (`board/host_bridge.sv`, `tools/vivado/host.tcl`, `tools/run_board_test.sh
-host`); the first board build is next. Step 2 (accelerator) has not started.
+host`). The first board build with the bridge (2026-10-27) meets timing at
+35.7 MHz (worst setup slack +0.254 ns, 42,958 LUTs; `reports/vivado/zybo/`);
+loading and running a program on the board is next. Step 2 (accelerator) has
+not started.
 Differences from the plan below: the core is not held at power-up (the
 bitstream's built-in program still runs), the bridge also reads memory back
 (LOAD_DATA reads), console reads return up to three bytes, the console only
@@ -39,7 +42,7 @@ are checked at the end of each step.
 | AXI master wrapper | `board/host_axi_master.sv` | the IP in synthesis; in simulation a testbench model with `write(addr, data)` / `read(addr)` tasks, so the same top runs in Icarus |
 | Host bridge | `board/host_bridge.sv` | AXI4-Lite slave with the registers below |
 | Console FIFOs | in `host_bridge` | 4 KB from the core to the host, 64 bytes from the host to the core |
-| Core load port | `otter_mcu_ooo.sv` (new `LOAD_*` ports) | writes a word into the data memory and, through the existing store snoop, both instruction-memory copies; only while RESET is held |
+| Core load port | `rtl/core/otter_mcu_ooo.sv` (new `LOAD_*` ports) | writes a word into the data memory and, through the existing store snoop, both instruction-memory copies; only while RESET is held |
 | Board top | `board/zybo/zybo_top.sv` | wires the bridge, adds the console to the UART registers |
 | Laptop commands | `tools/vivado/host.tcl` | `otter_load`, `otter_run`, `otter_stop`, `otter_console`, `otter_cycles` |
 

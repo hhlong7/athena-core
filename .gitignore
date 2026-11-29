@@ -32,3 +32,6 @@ vivado*.str
 
 # ASIC flow outputs
 /asic/run/
+/node_modules/
+/package.json
+/package-lock.json
