@@ -1,6 +1,6 @@
 # ASIC flow
 
-The OTTER core (with its caches) through an RTL-to-layout flow using open tools:
+The Athena core (with its caches) through an RTL-to-layout flow using open tools:
 [OpenROAD-Flow-Scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts)
 (Yosys, OpenROAD, OpenSTA) on the NanGate45 45 nm educational library. The phases and what is left: [docs/ASIC_PLAN.md](../docs/ASIC_PLAN.md).
 This is an implementation study: nothing is manufactured, and open-library results are

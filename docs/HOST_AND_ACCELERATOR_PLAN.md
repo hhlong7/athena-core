@@ -15,12 +15,12 @@ design without the bridge.
 Two additions to the board design, in this order:
 
 1. **Host bridge over JTAG** (step 1). From the Vivado Tcl console on the
-   laptop, over the board's existing USB cable (J12): hold the OTTER core in
+   laptop, over the board's existing USB cable (J12): hold the Athena core in
    reset, load a program into its memory, start it, read what it printed,
    and read a cycle count. No bitstream rebuild per program and no
    USB-serial adapter.
 2. **Matrix-multiply accelerator** (step 2). An engine on the DSP slices that
-   the OTTER core drives through memory-mapped registers, measured on the
+   the Athena core drives through memory-mapped registers, measured on the
    board against the same multiply in plain RISC-V code.
 
 The bridge comes first because it is how the accelerator's test programs get

@@ -4,8 +4,8 @@
 Frames come from tools/record_pipeline_video.mjs (one folder of PNGs per
 program, plus frames.json). Writes:
 
-  <out>/otter_pipeline.mp4       every program, back to back (H.264, 24 fps)
-  <out>/otter_pipeline_overview.gif   the first program only, smaller, for the README
+  <out>/athena_pipeline.mp4       every program, back to back (H.264, 24 fps)
+  <out>/athena_pipeline_overview.gif   the first program only, smaller, for the README
 
   python3 tools/make_pipeline_video.py <frames_dir> [out_dir]
 
@@ -49,7 +49,7 @@ def main() -> None:
             for f in sorted(pathlib.Path(prog["dir"]).glob("*.png")):
                 os.symlink(f.resolve(), pathlib.Path(tmp) / f"{n:06d}.png")
                 n += 1
-        mp4 = out / "otter_pipeline.mp4"
+        mp4 = out / "athena_pipeline.mp4"
         subprocess.run([ff, "-y", "-loglevel", "error", "-framerate", str(fps),
                         "-i", f"{tmp}/%06d.png",
                         "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
@@ -58,7 +58,7 @@ def main() -> None:
         print(f"{mp4}: {n} frames, {n / fps:.0f} s, {mp4.stat().st_size / 1e6:.1f} MB")
 
     first = meta["programs"][0]
-    gif = out / "otter_pipeline_overview.gif"
+    gif = out / "athena_pipeline_overview.gif"
     vf = ("fps=12,scale=960:-1:flags=lanczos,split[a][b];"
           "[a]palettegen=max_colors=96:stats_mode=diff[p];"
           "[b][p]paletteuse=dither=none:diff_mode=rectangle")

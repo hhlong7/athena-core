@@ -1,19 +1,20 @@
-# OTTER: a two-wide out-of-order RISC-V core
+# Athena: a two-wide out-of-order RISC-V core
 
-OTTER is a RISC-V processor written in SystemVerilog. It began as a 5-stage
+Athena is a RISC-V processor written in SystemVerilog. It began as a 5-stage
 in-order class design and is now a two-wide out-of-order core. It fetches,
 decodes and commits two instructions per cycle and executes them in whatever
 order their inputs become ready, using Tomasulo's algorithm with a 16-entry
 reorder buffer. It boots FreeRTOS, runs CoreMark, matches the reference
 simulator instruction for instruction, and runs on a Zybo Z7-20 FPGA at
-35.7 MHz.
+35.7 MHz. (The RTL keeps the names from its OTTER origins: the top module is
+`OTTER_MCU`, and files, build macros and Tcl commands start with `otter`.)
 
 <p align="center">
-  <img src="docs/media/otter_pipeline_overview.gif" alt="Animation of instructions moving through the OTTER pipeline, one clock cycle per step" width="900">
+  <img src="docs/media/athena_pipeline_overview.gif" alt="Animation of instructions moving through the Athena pipeline, one clock cycle per step" width="900">
 </p>
 
 <p align="center">
-  <a href="docs/media/otter_pipeline.mp4">Full video, all six programs (3 min)</a> ·
+  <a href="docs/media/athena_pipeline.mp4">Full video, all six programs (3 min)</a> ·
   <a href="docs/viz/ooo_pipeline.html">Interactive version</a> (download and open in a browser; step cycle by cycle)
 </p>
 
@@ -43,7 +44,7 @@ reorder buffer. What each program does, and how to read a frame:
 
 ## Instruction set
 
-OTTER is a 32-bit RISC-V machine-mode core. Software is built for
+Athena is a 32-bit RISC-V machine-mode core. Software is built for
 `rv32imac_zicsr_zifencei`; programs that use floating point are built for
 `rv32imafc_zicsr_zifencei`.
 
@@ -100,7 +101,7 @@ OTTER is a 32-bit RISC-V machine-mode core. Software is built for
 ## Architecture
 
 <p align="center">
-  <img src="docs/images/otter_architecture.svg" alt="OTTER block diagram: front end, reservation stations, execution units, common data buses, reorder buffer, register files, store buffer, D-cache, memory" width="900">
+  <img src="docs/images/athena_architecture.svg" alt="Athena block diagram: front end, reservation stations, execution units, common data buses, reorder buffer, register files, store buffer, D-cache, memory" width="900">
 </p>
 
 | Block | What it does | Source |

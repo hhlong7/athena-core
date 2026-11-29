@@ -1,6 +1,6 @@
 # Running the core on a Zybo Z7-20
 
-The out-of-order OTTER core runs in the programmable logic of the Zybo
+The out-of-order Athena core runs in the programmable logic of the Zybo
 Z7-20 (Zynq-7020, `xc7z020clg400-1`). The ARM processing system is not used.
 
 | Piece | File |
