@@ -10,20 +10,20 @@ simulator instruction for instruction, and runs on a Zybo Z7-20 FPGA at
 `OTTER_MCU`, and files, build macros and Tcl commands start with `otter`.)
 
 <p align="center">
-  <img src="docs/media/athena_pipeline_overview.gif" alt="Animation of instructions moving through the Athena pipeline, one clock cycle per step" width="900">
+  <a href="docs/media/athena_story.mp4"><img src="docs/media/athena_story.gif" alt="One short program running through Athena: instructions overtake a slow divide, a wrong branch guess is thrown away, and results commit in program order" width="900"></a>
 </p>
 
 <p align="center">
-  <a href="docs/media/athena_pipeline.mp4">Full video, all six programs (3 min)</a> ·
+  <a href="docs/media/athena_story.mp4">Same walkthrough at normal speed (2 min)</a> ·
+  <a href="docs/media/athena_pipeline.mp4">Six more programs (3 min)</a> ·
   <a href="docs/viz/ooo_pipeline.html">Interactive version</a> (download and open in a browser; step cycle by cycle)
 </p>
 
-Every frame above is one clock cycle of the real RTL in simulation, traced by
-the testbench and drawn by `tools/pipeline_viz.py`. Instructions wait in
-stations until their operands arrive, run out of order, broadcast their
-results on the common data buses, and retire in program order from the
-reorder buffer. What each program does, and how to read a frame:
-[The pipeline demo, explained](#the-pipeline-demo-explained).
+One 12-instruction program on the real RTL, traced from simulation.
+Instructions wait in reservation stations until their inputs arrive, run out
+of order, and commit in program order from the reorder buffer. The slow divide
+holds up only the two instructions that need its result. For more programs and
+how to read them, see [The pipeline demo, explained](#the-pipeline-demo-explained).
 
 ## What it can do
 
@@ -123,7 +123,12 @@ More detail, including the full module hierarchy: [docs/ARCHITECTURE.md](docs/AR
 
 ## The pipeline demo, explained
 
-The video runs six short assembly programs from `software/viz_demo/` on the
+<p align="center">
+  <img src="docs/media/athena_pipeline_overview.gif" alt="Animation of instructions moving through the Athena pipeline, one clock cycle per step" width="900">
+</p>
+
+Every frame is one clock cycle, drawn by `tools/pipeline_viz.py`. The
+[six-program video](docs/media/athena_pipeline.mp4) runs six short assembly programs from `software/viz_demo/` on the
 real RTL. Each was written to show one thing the out-of-order core does.
 Every program ends by writing 77 to the seven-segment display, which stops
 the simulation.
@@ -277,6 +282,10 @@ python3 tools/pipeline_viz.py
 
 ```bash
 node tools/record_pipeline_video.mjs docs/viz/ooo_pipeline.html out/frames && python3 tools/make_pipeline_video.py out/frames docs/media
+
+# Rebuild the captioned walkthrough (npm install playwright-core first; needs Chrome and ffmpeg)
+python3 tools/story_video.py && node tools/record_story_video.mjs
+node tools/record_story_video.mjs --speed 2 --fps 15 --width 1080 --out docs/media/athena_story.gif
 ```
 
 ## Repository layout

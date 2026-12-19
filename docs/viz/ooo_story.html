@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Athena: one short program, out of order</title>
+<style>
+  body { margin: 0; background: #f8faf7; display: grid; place-items: center; min-height: 100vh; }
+  canvas { width: min(100vw, 177.78vh); height: auto; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// Filled in by tools/story_video.py with a trace of software/viz_demo/story.S
+// taken from the RTL simulation. Every position, value and cycle below comes
+// from it; only the captions and the pacing are written by hand.
+const D = {"rob_size":16,"program":[[0,"li t2,7"],[2,"li t3,1000"],[6,"j 20"],[8,"nop"],[12,"nop"],[16,"nop"],[20,"nop"],[24,"nop"],[28,"nop"],[32,"div s2,t3,t2"],[36,"addi s3,s2,1"],[40,"mul t4,t2,t2"],[44,"addi t5,t4,5"],[48,"slli t6,t5,0x1"],[52,"xor s4,t2,t3"],[56,"add s5,s4,t2"],[60,"bnez t4,48"],[64,"addi s6,s5,1"],[68,"addi s7,s5,2"],[72,"add s8,t6,s5"],[76,"add s9,s8,s3"],[80,"csrr zero,mscratch"],[84,"lui t0,0x11000"],[88,"addi t0,t0,64"],[92,"li t1,77"],[96,"sw t1,0(t0)"],[100,"j 64"],[102,"nop"],[106,"nop"],[110,"nop"],[114,"nop"],[118,"nop"]],"insts":[{"pc":0,"asm":"li t2,7","tag":0,"dispatch":11,"issue":12,"complete":13,"commit":14,"squash":null,"unit":"ALU0"},{"pc":2,"asm":"li t3,1000","tag":1,"dispatch":11,"issue":12,"complete":13,"commit":14,"squash":null,"unit":"ALU1"},{"pc":6,"asm":"j 20","tag":2,"dispatch":12,"issue":13,"complete":14,"commit":15,"squash":null,"unit":"BR"},{"pc":32,"asm":"div s2,t3,t2","tag":3,"dispatch":13,"issue":14,"complete":48,"commit":49,"squash":null,"unit":"DIV"},{"pc":36,"asm":"addi s3,s2,1","tag":4,"dispatch":13,"issue":49,"complete":50,"commit":51,"squash":null,"unit":"ALU0"},{"pc":40,"asm":"mul t4,t2,t2","tag":5,"dispatch":14,"issue":15,"complete":18,"commit":51,"squash":null,"unit":"MUL","ooo":true},{"pc":44,"asm":"addi t5,t4,5","tag":6,"dispatch":14,"issue":19,"complete":20,"commit":52,"squash":null,"unit":"ALU0","ooo":true},{"pc":48,"asm":"slli t6,t5,0x1","tag":7,"dispatch":15,"issue":20,"complete":21,"commit":52,"squash":null,"unit":"ALU0","ooo":true},{"pc":52,"asm":"xor s4,t2,t3","tag":8,"dispatch":15,"issue":16,"complete":17,"commit":53,"squash":null,"unit":"ALU0","ooo":true},{"pc":56,"asm":"add s5,s4,t2","tag":9,"dispatch":16,"issue":17,"complete":18,"commit":53,"squash":null,"unit":"ALU0","ooo":true},{"pc":60,"asm":"bnez t4,48","tag":10,"dispatch":16,"issue":19,"complete":20,"commit":54,"squash":null,"unit":"BR","ooo":true},{"pc":64,"asm":"addi s6,s5,1","tag":11,"dispatch":17,"issue":18,"complete":19,"commit":null,"squash":20,"unit":"ALU0","ooo":true},{"pc":68,"asm":"addi s7,s5,2","tag":12,"dispatch":17,"issue":18,"complete":19,"commit":null,"squash":20,"unit":"ALU1","ooo":true},{"pc":72,"asm":"add s8,t6,s5","tag":13,"dispatch":18,"issue":null,"complete":null,"commit":null,"squash":20,"unit":null},{"pc":76,"asm":"add s9,s8,s3","tag":14,"dispatch":18,"issue":null,"complete":null,"commit":null,"squash":20,"unit":null},{"pc":72,"asm":"add s8,t6,s5","tag":11,"dispatch":22,"issue":23,"complete":24,"commit":54,"squash":null,"unit":"ALU0","ooo":true},{"pc":76,"asm":"add s9,s8,s3","tag":12,"dispatch":22,"issue":50,"complete":51,"commit":55,"squash":null,"unit":"ALU0"},{"pc":80,"asm":"csrr zero,mscratch","tag":13,"dispatch":56,"issue":null,"complete":null,"commit":57,"squash":null,"unit":null},{"pc":84,"asm":"lui t0,0x11000","tag":14,"dispatch":58,"issue":59,"complete":60,"commit":61,"squash":null,"unit":"ALU0"},{"pc":88,"asm":"addi t0,t0,64","tag":15,"dispatch":58,"issue":60,"complete":61,"commit":62,"squash":null,"unit":"ALU0"},{"pc":92,"asm":"li t1,77","tag":0,"dispatch":59,"issue":60,"complete":61,"commit":62,"squash":null,"unit":"ALU1"},{"pc":96,"asm":"sw t1,0(t0)","tag":1,"dispatch":59,"issue":62,"complete":63,"commit":64,"squash":null,"unit":"LSU"},{"pc":100,"asm":"j 64","tag":2,"dispatch":60,"issue":61,"complete":62,"commit":null,"squash":null,"unit":"BR","ooo":true},{"pc":100,"asm":"j 64","tag":3,"dispatch":61,"issue":62,"complete":63,"commit":null,"squash":null,"unit":"BR"},{"pc":100,"asm":"j 64","tag":4,"dispatch":62,"issue":63,"complete":64,"commit":null,"squash":null,"unit":"BR"},{"pc":100,"asm":"j 64","tag":5,"dispatch":63,"issue":64,"complete":null,"commit":null,"squash":null,"unit":"BR"},{"pc":100,"asm":"j 64","tag":6,"dispatch":64,"issue":null,"complete":null,"commit":null,"squash":null,"unit":null}],"frames":[{"c":8,"pc":0,"fetch":0,"imiss":1,"fq":[null,null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":0,"count":0,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":9,"pc":0,"fetch":0,"imiss":1,"fq":[null,null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":0,"count":0,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":10,"pc":0,"fetch":1,"imiss":0,"fq":[null,null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":0,"count":0,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":11,"pc":6,"fetch":1,"imiss":0,"fq":[[0,"li t2,7"],[2,"li t3,1000"]],"disp":[0,1],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":0,"count":0,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":12,"pc":32,"fetch":1,"imiss":0,"fq":[[6,"j 20"],null],"disp":[2],"rs":{"ALU":[[0,1,1],[1,1,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[["ALU0",0],["ALU1",1]],"cdb":[],"rob":[[0,0,0],[1,1,0]],"head":0,"count":2,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":13,"pc":40,"fetch":1,"imiss":0,"fq":[[32,"div s2,t3,t2"],[36,"addi s3,s2,1"]],"disp":[3,4],"rs":{"ALU":[],"BR":[[2,1,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[0],"ALU1":[1]},"iss":[["BR",2]],"cdb":[[0,7],[1,1000]],"rob":[[0,0,0],[1,1,0],[2,2,0]],"head":0,"count":3,"commit":[],"squash":[],"events":[],"committed":0,"ooo":0},{"c":14,"pc":48,"fetch":1,"imiss":0,"fq":[[40,"mul t4,t2,t2"],[44,"addi t5,t4,5"]],"disp":[5,6],"rs":{"ALU":[[4,0,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[[3,1,1]],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"BR":[2]},"iss":[["DIV",3]],"cdb":[[2,8]],"rob":[[0,0,1],[1,1,1],[2,2,0],[3,3,0],[4,4,0]],"head":0,"count":5,"commit":[0,1],"squash":[],"events":[],"committed":2,"ooo":0},{"c":15,"pc":56,"fetch":1,"imiss":0,"fq":[[48,"slli t6,t5,0x1"],[52,"xor s4,t2,t3"]],"disp":[7,8],"rs":{"ALU":[[4,0,1],[6,0,1]],"BR":[],"MEM":[],"MUL":[[5,1,1]],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[["MUL",5]],"cdb":[],"rob":[[2,2,1],[3,3,0],[4,4,0],[5,5,0],[6,6,0]],"head":2,"count":5,"commit":[2],"squash":[],"events":[],"committed":3,"ooo":0},{"c":16,"pc":64,"fetch":1,"imiss":0,"fq":[[56,"add s5,s4,t2"],[60,"bnez t4,48"]],"disp":[9,10],"rs":{"ALU":[[4,0,1],[6,0,1],[7,0,1],[8,1,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"MUL":[5],"DIV":[3]},"iss":[["ALU0",8]],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,0],[6,6,0],[7,7,0],[8,8,0]],"head":3,"count":6,"commit":[],"squash":[],"events":[],"committed":3,"ooo":0},{"c":17,"pc":72,"fetch":1,"imiss":0,"fq":[[64,"addi s6,s5,1"],[68,"addi s7,s5,2"]],"disp":[11,12],"rs":{"ALU":[[4,0,1],[6,0,1],[7,0,1],[9,1,1]],"BR":[[10,0,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[8],"MUL":[5],"DIV":[3]},"iss":[["ALU0",9]],"cdb":[[8,1007]],"rob":[[3,3,0],[4,4,0],[5,5,0],[6,6,0],[7,7,0],[8,8,0],[9,9,0],[10,10,0]],"head":3,"count":8,"commit":[],"squash":[],"events":[],"committed":3,"ooo":1},{"c":18,"pc":80,"fetch":1,"imiss":0,"fq":[[72,"add s8,t6,s5"],[76,"add s9,s8,s3"]],"disp":[13,14],"rs":{"ALU":[[4,0,1],[6,0,1],[7,0,1],[11,1,1],[12,1,1]],"BR":[[10,0,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[9],"MUL":[5],"DIV":[3]},"iss":[["ALU0",11],["ALU1",12]],"cdb":[[9,1014],[5,49]],"rob":[[3,3,0],[4,4,0],[5,5,0],[6,6,0],[7,7,0],[8,8,1],[9,9,0],[10,10,0],[11,11,0],[12,12,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":3},{"c":19,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[6,1,1],[7,0,1],[13,0,1],[14,0,0]],"BR":[[10,1,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[11],"ALU1":[12],"DIV":[3]},"iss":[["ALU0",6],["BR",10]],"cdb":[[11,1015],[12,1016]],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,0],[7,7,0],[8,8,1],[9,9,1],[10,10,0],[11,11,0],[12,12,0],[13,13,0],[14,14,0]],"head":3,"count":12,"commit":[],"squash":[],"events":[],"committed":3,"ooo":5},{"c":20,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[7,1,1],[13,0,1],[14,0,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[6],"BR":[10],"DIV":[3]},"iss":[["ALU0",7]],"cdb":[[6,54],[10,64]],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,0],[7,7,0],[8,8,1],[9,9,1],[10,10,0],[11,11,1],[12,12,1],[13,13,0],[14,14,0]],"head":3,"count":12,"commit":[],"squash":[11,12,13,14],"events":["Mispredicted branch at bnez t4,48: 4 younger instruction(s) squashed, fetch restarts"],"committed":3,"ooo":7},{"c":21,"pc":72,"fetch":1,"imiss":0,"fq":[null,null],"disp":[],"rs":{"ALU":[[4,0,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[7],"DIV":[3]},"iss":[],"cdb":[[7,108]],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,0],[8,8,1],[9,9,1],[10,10,1]],"head":3,"count":8,"commit":[],"squash":[],"events":[],"committed":3,"ooo":8},{"c":22,"pc":80,"fetch":1,"imiss":0,"fq":[[72,"add s8,t6,s5"],[76,"add s9,s8,s3"]],"disp":[15,16],"rs":{"ALU":[[4,0,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1]],"head":3,"count":8,"commit":[],"squash":[],"events":[],"committed":3,"ooo":8},{"c":23,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[15,1,1],[16,0,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[["ALU0",15]],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,0],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":8},{"c":24,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[15],"DIV":[3]},"iss":[],"cdb":[[15,1122]],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,0],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":25,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":26,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":27,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":28,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":29,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":30,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":31,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":32,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":33,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":34,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":35,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":36,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":37,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":38,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":39,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":40,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":41,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":42,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":43,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":44,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":45,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":46,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":47,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":48,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,0,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"DIV":[3]},"iss":[],"cdb":[[3,142]],"rob":[[3,3,0],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[],"squash":[],"events":[],"committed":3,"ooo":9},{"c":49,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[4,1,1],[16,1,0]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[["ALU0",4]],"cdb":[],"rob":[[3,3,1],[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":3,"count":10,"commit":[3],"squash":[],"events":[],"committed":4,"ooo":9},{"c":50,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[[16,1,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[4]},"iss":[["ALU0",16]],"cdb":[[4,143]],"rob":[[4,4,0],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":4,"count":9,"commit":[],"squash":[],"events":[],"committed":4,"ooo":9},{"c":51,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[16]},"iss":[],"cdb":[[16,1265]],"rob":[[4,4,1],[5,5,1],[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,0]],"head":4,"count":9,"commit":[4,5],"squash":[],"events":[],"committed":6,"ooo":9},{"c":52,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[[6,6,1],[7,7,1],[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,1]],"head":6,"count":7,"commit":[6,7],"squash":[],"events":[],"committed":8,"ooo":9},{"c":53,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[[8,8,1],[9,9,1],[10,10,1],[11,15,1],[12,16,1]],"head":8,"count":5,"commit":[8,9],"squash":[],"events":[],"committed":10,"ooo":9},{"c":54,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[[10,10,1],[11,15,1],[12,16,1]],"head":10,"count":3,"commit":[10,15],"squash":[],"events":[],"committed":12,"ooo":9},{"c":55,"pc":84,"fetch":0,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[[12,16,1]],"head":12,"count":1,"commit":[16],"squash":[],"events":[],"committed":13,"ooo":9},{"c":56,"pc":84,"fetch":1,"imiss":0,"fq":[[80,"csrr zero,mscratch"],null],"disp":[17],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":13,"count":0,"commit":[],"squash":[],"events":[],"committed":13,"ooo":9},{"c":57,"pc":92,"fetch":0,"imiss":0,"fq":[[84,"lui t0,0x11000"],[88,"addi t0,t0,64"]],"disp":[],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[[13,17,1]],"head":13,"count":1,"commit":[17],"squash":[],"events":[],"committed":14,"ooo":9},{"c":58,"pc":92,"fetch":1,"imiss":0,"fq":[[84,"lui t0,0x11000"],[88,"addi t0,t0,64"]],"disp":[18,19],"rs":{"ALU":[],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[],"cdb":[],"rob":[],"head":14,"count":0,"commit":[],"squash":[],"events":[],"committed":14,"ooo":9},{"c":59,"pc":100,"fetch":1,"imiss":0,"fq":[[92,"li t1,77"],[96,"sw t1,0(t0)"]],"disp":[20,21],"rs":{"ALU":[[18,1,1],[19,0,1]],"BR":[],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{},"iss":[["ALU0",18]],"cdb":[],"rob":[[14,18,0],[15,19,0]],"head":14,"count":2,"commit":[],"squash":[],"events":[],"committed":14,"ooo":9},{"c":60,"pc":100,"fetch":1,"imiss":0,"fq":[[100,"j 64"],null],"disp":[22],"rs":{"ALU":[[19,1,1],[20,1,1]],"BR":[],"MEM":[[21,0,0]],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[18]},"iss":[["ALU0",19],["ALU1",20]],"cdb":[[18,285212672]],"rob":[[14,18,0],[15,19,0],[0,20,0],[1,21,0]],"head":14,"count":4,"commit":[],"squash":[],"events":[],"committed":14,"ooo":9},{"c":61,"pc":100,"fetch":1,"imiss":0,"fq":[[100,"j 64"],null],"disp":[23],"rs":{"ALU":[],"BR":[[22,1,1]],"MEM":[[21,0,0]],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"ALU0":[19],"ALU1":[20]},"iss":[["BR",22]],"cdb":[[19,285212736],[20,77]],"rob":[[14,18,1],[15,19,0],[0,20,0],[1,21,0],[2,22,0]],"head":14,"count":5,"commit":[18],"squash":[],"events":[],"committed":15,"ooo":9},{"c":62,"pc":100,"fetch":1,"imiss":0,"fq":[[100,"j 64"],null],"disp":[24],"rs":{"ALU":[],"BR":[[23,1,1]],"MEM":[[21,1,1]],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"BR":[22]},"iss":[["BR",23],["LSU",21]],"cdb":[[22,102]],"rob":[[15,19,1],[0,20,1],[1,21,0],[2,22,0],[3,23,0]],"head":15,"count":5,"commit":[19,20],"squash":[],"events":[],"committed":17,"ooo":10},{"c":63,"pc":100,"fetch":1,"imiss":0,"fq":[[100,"j 64"],null],"disp":[25],"rs":{"ALU":[],"BR":[[24,1,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"BR":[23],"LSU":[21]},"iss":[["BR",24]],"cdb":[[21,0],[23,102]],"rob":[[1,21,0],[2,22,1],[3,23,0],[4,24,0]],"head":1,"count":4,"commit":[],"squash":[],"events":[],"committed":17,"ooo":10},{"c":64,"pc":100,"fetch":1,"imiss":0,"fq":[[100,"j 64"],null],"disp":[26],"rs":{"ALU":[],"BR":[[25,1,1]],"MEM":[],"MUL":[],"DIV":[],"FADD":[],"FMUL":[],"FDIV":[]},"units":{"BR":[24]},"iss":[["BR",25]],"cdb":[[24,102]],"rob":[[1,21,1],[2,22,1],[3,23,1],[4,24,0],[5,25,0]],"head":1,"count":5,"commit":[21],"squash":[],"events":[],"committed":18,"ooo":10}],"first_cycle":8};
+
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const SERIF = '"Instrument Serif", Georgia, serif', SANS = '"Instrument Sans", "Helvetica Neue", sans-serif';
+const MONO = 'Menlo, Consolas, monospace';
+const C = { bg: "#f8faf7", ink: "#1c2333", mute: "#6f7683", line: "#c9ced6", soft: "#eceef1", card: "#fdfefd",
+            navy: "#22385c", navyP: "#ced5de", red: "#8b0a14", redP: "#ead5d8", gray: "#8a929e", gold: "#f6e3a8" };
+
+// ---------- trace ----------
+const FIRST_PC = 0x20, LAST_PC = 0x4c, C0 = 13, C1 = 56;
+const prog = D.program.filter(([pc]) => pc >= FIRST_PC && pc <= LAST_PC)
+  .map(([pc, asm], i) => ({ pc, n: i + 1, asm: asm.replace(/,/g, ", ").replace("0x1", "1").replace(/bnez t4, \d+/, "bnez t4, right"), op: asm.split(" ")[0] }));
+const byPc = Object.fromEntries(prog.map(p => [p.pc, p]));
+const insts = D.insts.map((x, id) => ({ ...x, id, p: byPc[x.pc] })).filter(x => x.p);
+const frame = Object.fromEntries(D.frames.map(f => [f.c, f]));
+const value = {};
+D.frames.forEach(f => f.cdb.forEach(([i, v]) => { value[i] ??= v; }));
+for (const x of insts) {
+  const a = x.p.asm.split(" ").slice(1).join("").split(",");
+  x.br = x.p.op === "bnez";
+  x.rd = x.br ? null : a[0];
+  x.src = x.br ? [a[0]] : a.slice(1);
+  x.gone = x.squash ?? x.commit;
+}
+const good = insts.filter(x => x.squash === null);
+const U = ["ALU0", "ALU1", "MUL", "DIV", "BR"], UN = ["ALU 0", "ALU 1", "Multiply", "Divide", "Branch"];
+// A fixed row in the reservation-station box for each waiting instruction.
+{ const busy = [];
+  for (const x of insts) {
+    const from = x.dispatch + 1, to = Math.min(x.issue ?? 1e9, x.squash ?? 1e9);
+    let s = 0; while ((busy[s] ?? -1) >= from) s++;
+    x.row = s; busy[s] = to;
+  } }
+// Stage of an instruction in a cycle.
+function stage(x, c) {
+  if (c < x.dispatch) return "before";
+  if (x.squash !== null && c > x.squash) return "squashed";
+  if (c === x.dispatch) return "fetch";
+  if (x.issue === null || c <= x.issue) return "rs";
+  if (x.complete === null || c <= x.complete) return "ex";
+  return x.commit !== null && c > x.commit ? "committed" : "done";
+}
+
+// ---------- pacing: seconds spent on each cycle ----------
+const dwell = { 13: 3.6, 14: 4.2, 15: 4.4, 16: 4.0, 17: 4.2, 18: 4.2, 19: 4.6, 20: 4.0, 21: 4.4, 22: 3.4, 23: 2.2, 24: 3.0,
+                48: 3.8, 49: 2.6, 50: 2.4, 51: 3.4, 52: 1.6, 53: 1.6, 54: 1.6, 55: 1.6, 56: 3.0 };
+for (let c = 25; c < 48; c++) dwell[c] = 0.26;
+const T_TITLE = 4.0, T_INTRO = 13.0;
+const start = {}; let acc = T_TITLE + T_INTRO;
+for (let c = C0; c <= C1; c++) { start[c] = acc; acc += dwell[c]; }
+const T_ORDER = acc, L_ORDER = 11, T_RES = T_ORDER + L_ORDER, L_RES = 11, TOTAL = T_RES + L_RES;
+
+const waitN = insts.filter(x => stage(x, 30) === "done").length;
+const divLen = insts[0].complete - insts[0].issue;
+const captions = [ // [first cycle, scene title, caption]
+  [13, "1 · Two instructions enter each cycle", "Fetch delivers two instructions per cycle, in program order."],
+  [14, null, "Each one takes the next slot in the reorder buffer, then waits for its inputs."],
+  [15, null, `The divide has its inputs and starts. It will take ${divLen} cycles, and addi needs its result.`],
+  [16, "2 · Ready goes first, not oldest", "A core that runs strictly in order would stop here. Athena looks past the waiting addi."],
+  [17, null, "xor needs nothing from the divide, so it runs now. Its result wakes the add waiting for s4."],
+  [18, null, "Multiply finishes too: t4 = 49 wakes the next addi and the branch."],
+  [19, "3 · A wrong guess", "Before the branch knew its answer, the core guessed “not taken” and ran ahead (red)."],
+  [20, null, "The branch runs: it is taken. The guess was wrong."],
+  [21, null, "The four younger instructions are thrown away. Nothing older is touched."],
+  [22, null, "Fetch restarts at the right place, two cycles after the branch ran."],
+  [23, "4 · Finished, but not final", "add s8 already has both inputs, so it runs as well."],
+  [25, null, `${["Five","Six","Seven","Eight"][waitN - 5] ?? waitN} instructions have finished, but none may commit before the divide does.`],
+  [48, "5 · Commit in program order", `The divide finishes: s2 = ${value[insts[0].id]}. That wakes the last chain.`],
+  [49, null, "Now the oldest instruction is done, so the reorder buffer starts to empty."],
+  [51, null, "Two leave per cycle, oldest first. Only now do results become permanent."],
+  [56, null, "To the program, it looks as if everything ran one at a time, in order."],
+];
+
+// ---------- drawing helpers ----------
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => { v = clamp(v); return v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2; };
+const mix = (a, b, k) => a + (b - a) * k;
+const ramp = (t, a, d = .6) => ease((t - a) / d);
+function text(s, x, y, size, { font = SANS, w = 400, col = C.ink, al = "left", it = false } = {}) {
+  g.font = `${it ? "italic " : ""}${w} ${size}px ${font}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = "alphabetic";
+  g.fillText(s, x, y);
+}
+function box(x, y, w, h, { fill = C.card, stroke = C.line, r = 6, lw = 1.2 } = {}) {
+  g.beginPath(); g.roundRect(x, y, w, h, r);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke(); }
+}
+function alpha(a, fn) { if (a <= 0) return; g.save(); g.globalAlpha *= a; fn(); g.restore(); }
+function arrow(x0, y, x1) {
+  g.strokeStyle = g.fillStyle = C.gray; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x0, y); g.lineTo(x1 - 5, y); g.stroke();
+  g.beginPath(); g.moveTo(x1, y); g.lineTo(x1 - 7, y - 4); g.lineTo(x1 - 7, y + 4); g.fill();
+}
+const TW = 92, TH = 26;
+function token(x, y, inst, solid, red) {
+  const col = red ? C.red : C.navy;
+  box(x, y, TW, TH, { fill: solid ? col : red ? C.redP : C.navyP, stroke: col, r: 5 });
+  text(inst.p.n, x + 9, y + 17.5, 12, { w: 600, col: solid ? "#fff" : col });
+  text(inst.p.op, x + 30, y + 17.5, 13, { w: 500, col: solid ? "#fff" : C.ink });
+}
+
+// ---------- layout ----------
+const P = { x: 26, y: 72, w: 292, h: 568 }, K = { x: 332, y: 72, w: 922, h: 568 };
+const FE = { x: 346, y: 126, w: 136, h: 246 }, RS = { x: 506, y: 126, w: 232, h: 246 }, EX = { x: 762, y: 126, w: 284, h: 246 };
+const ROB = { x: 346, y: 384, w: 894, h: 96 }, TL = { x: 346, y: 490, w: 894, h: 142 };
+const slotX = t => ROB.x + 14 + t * 54.3, slotY = ROB.y + 38;
+function pos(x, st) {
+  if (st === "fetch") { const k = frame[x.dispatch].disp.indexOf(x.id); return [FE.x + 22, FE.y + 64 + k * 36]; }
+  if (st === "rs") return [RS.x + 14, RS.y + 54 + x.row * 31];
+  if (st === "ex") return [EX.x + 82, EX.y + 52 + U.indexOf(x.unit) * 37];
+  return [slotX(x.tag) - 21, slotY - 1];
+}
+
+function program(c, k, a) {
+  alpha(a, () => {
+    box(P.x, P.y, P.w, P.h, { stroke: C.ink, r: 8 });
+    text("The program", P.x + 14, P.y + 28, 22, { font: SERIF });
+    text("12 RISC-V instructions, top to bottom", P.x + 14, P.y + 46, 12, { col: C.mute });
+    prog.forEach((p, i) => {
+      const y = P.y + 62 + i * 41.3, copies = insts.filter(x => x.pc === p.pc);
+      const x = copies.filter(q => c >= q.dispatch).pop();
+      const st = x ? stage(x, c) : "before";
+      const red = x && x.squash !== null && st !== "before";
+      const col = red ? C.red : C.navy;
+      let label = "", fill = null, lc = C.mute, lw = 400;
+      if (st === "fetch") { label = "fetched"; fill = C.soft; }
+      if (st === "rs") { label = waiting(x, c) || "ready"; fill = red ? C.redP : C.soft; lc = label === "ready" ? col : C.mute; lw = label === "ready" ? 600 : 400; }
+      if (st === "ex") { label = "running"; fill = red ? C.redP : C.navyP; lc = col; lw = 600; }
+      if (st === "done") { label = "finished"; fill = red ? C.redP : C.navyP; lc = col; lw = 600; }
+      if (st === "committed") { label = "committed"; fill = C.navy; lc = "#fff"; lw = 600; }
+      if (st === "squashed") { label = "thrown away"; lc = C.red; }
+      const on = st === "committed";
+      if (fill) box(P.x + 10, y, P.w - 20, 34, { fill, stroke: null, r: 5 });
+      text(p.n, P.x + 22, y + 22, 12, { w: 600, col: on ? "#fff" : st === "squashed" ? C.red : C.mute });
+      text(p.asm, P.x + 44, y + 22, 13, { font: MONO, col: on ? "#fff" : st === "squashed" ? C.gray : C.ink });
+      if (st === "squashed") { g.strokeStyle = C.red; g.lineWidth = 1.2; g.beginPath(); g.moveTo(P.x + 42, y + 18); g.lineTo(P.x + 46 + p.asm.length * 7.9, y + 18); g.stroke(); }
+      text(label, P.x + P.w - 18, y + 22, 12, { col: lc, w: lw, al: "right" });
+    });
+  });
+}
+// "needs s2" for a waiting instruction, or "" when every input is ready.
+function waiting(x, c) {
+  for (const list of Object.values(frame[c].rs)) for (const [i, r1, r2] of list)
+    if (i === x.id) {
+      const miss = [!r1 && x.src[0], !r2 && x.src[1]].filter(Boolean);
+      return miss.length ? "needs " + miss.join(", ") : "";
+    }
+  return "";
+}
+
+function coreStatic(a, aFE, aRS, aEX, aROB, aTL) {
+  alpha(a, () => {
+    box(K.x, K.y, K.w, K.h, { stroke: C.ink, r: 8 });
+    text("Athena", K.x + 14, K.y + 28, 22, { font: SERIF });
+    text("two-wide out-of-order RISC-V core · load/store and floating-point units not drawn", K.x + 14, K.y + 46, 12, { col: C.mute });
+  });
+  const head = (b, t, s) => { box(b.x, b.y, b.w, b.h, { stroke: C.navy }); text(t, b.x + 14, b.y + 25, 18, { font: SERIF }); text(s, b.x + 14, b.y + 41, 11.5, { col: C.mute }); };
+  alpha(aFE, () => { head(FE, "Fetch", "2 per cycle"); for (let i = 0; i < 2; i++) box(FE.x + 22, FE.y + 64 + i * 36, TW, TH, { fill: C.soft, stroke: null, r: 5 }); });
+  alpha(aRS, () => { arrow(FE.x + FE.w + 3, FE.y + 120, RS.x - 3); head(RS, "Reservation stations", "wait here until inputs are ready"); for (let i = 0; i < 6; i++) box(RS.x + 14, RS.y + 54 + i * 31, TW, TH, { fill: C.soft, stroke: null, r: 5 }); });
+  alpha(aEX, () => { arrow(RS.x + RS.w + 3, RS.y + 120, EX.x - 3); head(EX, "Execution units", "ready instructions start in any order");
+    U.forEach((u, i) => { const y = EX.y + 52 + i * 37; text(UN[i], EX.x + 14, y + 17.5, 12.5); box(EX.x + 82, y, TW, TH, { fill: C.soft, stroke: null, r: 5 }); }); });
+  alpha(aROB, () => { box(ROB.x, ROB.y, ROB.w, ROB.h, { stroke: C.navy }); text("Reorder buffer", ROB.x + 14, ROB.y + 24, 18, { font: SERIF });
+    text("16 slots in program order; results become permanent only from the oldest slot", ROB.x + 120, ROB.y + 24, 11.5, { col: C.mute });
+    for (let t = 0; t < 16; t++) box(slotX(t), slotY, 50, 32, { fill: C.soft, stroke: null, r: 5 }); });
+  alpha(aTL, () => timelineFrame());
+}
+const tx = c => TL.x + 40 + (c - C0) * 19.3, ty = n => TL.y + 27 + (n - 1) * 9.3;
+function timelineFrame() {
+  text("When each instruction ran", TL.x, TL.y + 14, 12, { w: 600 });
+  let x = TL.x + 560;
+  for (const [col, s] of [[C.navyP, "waiting"], [C.navy, "running"], [C.gold, "finished"], [C.red, "thrown away"]]) {
+    box(x, TL.y + 6, 10, 9, { fill: col, stroke: null, r: 2 }); text(s, x + 15, TL.y + 14, 11.5, { col: C.mute }); x += 82; }
+  for (const p of prog) { text(p.n, TL.x + 30, ty(p.n) + 7.5, 9, { col: C.mute, al: "right" }); box(tx(C0), ty(p.n), tx(C1) - tx(C0), 7.4, { fill: C.soft, stroke: null, r: 1.5 }); }
+}
+function timeline(c, k) {
+  const now = c + k;
+  const bar = (n, a, b, col) => { const e = Math.min(b, now); if (e > a) { g.fillStyle = col; g.fillRect(tx(a), ty(n), tx(e) - tx(a), 7.4); } };
+  for (const x of insts) {
+    if (x.squash !== null) { bar(x.p.n, x.dispatch, x.squash + 1, C.red); continue; }
+    bar(x.p.n, x.dispatch, x.issue + 1, C.navyP);
+    bar(x.p.n, x.issue + 1, x.complete + 1, C.navy);
+    bar(x.p.n, x.complete + 1, x.commit + 1, C.gold);
+  }
+}
+
+function dynamic(c, dt) {
+  const d = dwell[c], m = d < .5 ? 1 : ease(dt / .75), f = frame[c];
+  const red = x => x.squash !== null;
+  // reorder buffer slots
+  for (const x of insts) {
+    const st = stage(x, c), pr = stage(x, c - 1);
+    let a = 0, dy = 0;
+    if (["rs", "ex", "done"].includes(st)) a = pr === "fetch" ? m : 1;
+    else if (["committed", "squashed"].includes(st) && ["rs", "ex", "done"].includes(pr)) { a = 1 - m; dy = st === "committed" ? -14 * m : 14 * m; }
+    if (a <= 0) continue;
+    const fin = st === "done" ? (pr === "ex" ? m : 1) : (st === "committed" || pr === "done") ? 1 : 0;
+    alpha(a, () => {
+      const col = red(x) ? C.red : C.navy, X = slotX(x.tag), Y = slotY + dy;
+      box(X, Y, 50, 32, { fill: red(x) ? C.redP : C.navyP, stroke: col, r: 5 });
+      alpha(fin, () => box(X, Y, 50, 32, { fill: red(x) ? C.red : C.navy, stroke: col, r: 5 }));
+      const tc = fin > .5 ? "#fff" : C.ink;
+      text(x.p.n, X + 25, Y + 13, 10, { w: 600, al: "center", col: fin > .5 ? "#fff" : col }); text(x.p.op, X + 25, Y + 26, 12, { w: 500, al: "center", col: tc });
+    });
+  }
+  // oldest-slot pointer
+  const live = insts.filter(x => ["rs", "ex", "done"].includes(stage(x, c)));
+  if (live.length) {
+    const prev = insts.filter(x => ["rs", "ex", "done"].includes(stage(x, c - 1)));
+    const X = mix(slotX((prev[0] ?? live[0]).tag), slotX(live[0].tag), m) + 25;
+    g.fillStyle = C.navy; g.beginPath(); g.moveTo(X, slotY + 34); g.lineTo(X - 5, slotY + 41); g.lineTo(X + 5, slotY + 41); g.fill();
+    text("oldest", X + 10, slotY + 43, 11, { w: 600, col: C.navy });
+  }
+  // moving tokens
+  for (const x of insts) {
+    const st = stage(x, c), pr = stage(x, c - 1);
+    if (["before", "committed"].includes(st)) continue;
+    if (st === "done" && pr !== "ex") continue;
+    if (st === "squashed" && !["rs", "ex", "fetch"].includes(pr)) continue;
+    let [X, Y] = pos(x, st === "squashed" ? pr : st), a = 1;
+    if (st === "fetch") { a = m; X -= 24 * (1 - m); }
+    else if (st === "squashed") { a = 1 - m; Y += 20 * m; }
+    else if (st !== pr) { const [X0, Y0] = pos(x, pr); X = mix(X0, X, m); Y = mix(Y0, Y, m); if (st === "done") a = 1 - clamp((m - .6) / .4); }
+    alpha(a, () => token(X, Y, x, st === "ex" || st === "done", red(x)));
+    if (st === "rs" && m > .8) { const w = waiting(x, c); text(w || "ready", X + TW + 10, Y + 17.5, 12.5, { w: w ? 400 : 600, col: w ? C.mute : red(x) ? C.red : C.navy }); }
+    if (st === "ex" && c === x.complete) alpha(ramp(dt, Math.min(.8, d * .3), .4), () => {
+      const s = x.br ? "taken!" : `${x.rd} = ${value[x.id]}`; const X1 = EX.x + 82 + TW + 8;
+      box(X1, Y + 1, 90, 24, { fill: x.br || red(x) ? C.redP : C.gold, stroke: null, r: 4 }); text(s, X1 + 45, Y + 17.5, 12.5, { w: 600, al: "center", col: x.br || red(x) ? C.red : C.ink }); });
+    if (st === "ex" && x.unit === "DIV") { const n = x.complete - x.issue, q = clamp((c - x.issue - 1 + clamp(dt / d)) / n);
+      box(X, Y + TH + 3, TW, 4, { fill: C.soft, stroke: null, r: 2 }); box(X, Y + TH + 3, Math.max(4, TW * q), 4, { fill: C.gray, stroke: null, r: 2 });
+      if (c < x.complete) text(`cycle ${c - x.issue} of ${n}`, X + TW + 10, Y + 17.5, 12, { col: C.mute }); }
+  }
+  // fetch status
+  const s = c === 21 ? ["restarting"] : c >= 23 && c < 56 ? ["the code after", "this waits"] : [];
+  s.forEach((l, i) => text(l, FE.x + 22, FE.y + 160 + i * 16, 12, { col: c === 21 ? C.red : C.mute }));
+  timeline(c, clamp(dt / Math.min(d, .9)));
+}
+function counters(c, a) {
+  alpha(a, () => {
+    const X = 1064;
+    text("Cycle", X, 152, 16, { font: SERIF, col: C.mute });
+    text(Math.max(0, c - C0 + 1), X, 206, 58, { font: SERIF });
+    text("Finished", X, 246, 16, { font: SERIF, col: C.mute });
+    const fin = good.filter(x => c > x.complete).length, com = good.filter(x => c > x.commit).length;
+    text(fin, X, 280, 32, { font: SERIF }); text(`of ${good.length}`, X + 40, 280, 13, { col: C.mute });
+    text("Committed", X, 316, 16, { font: SERIF, col: C.mute });
+    text(com, X, 350, 32, { font: SERIF }); text(`of ${good.length}`, X + 40, 350, 13, { col: C.mute });
+  });
+}
+function header(title, a = 1) { alpha(a, () => text(title, 26, 48, 28, { font: SERIF })); text("Athena", 1254, 48, 23, { font: SERIF, it: true, al: "right", col: C.mute }); }
+function caption(s, a) { alpha(a, () => text(s, 640, 684, 25, { font: SERIF, al: "center" })); }
+
+// ---------- scenes ----------
+function sceneTitle(t) {
+  const out = 1 - ramp(t, T_TITLE - .5, .5);
+  alpha(out, () => {
+    alpha(ramp(t, .1, .8), () => text("Athena", 640, 300, 108, { font: SERIF, al: "center" }));
+    alpha(ramp(t, .6, .8), () => text("A RISC-V core that runs instructions out of order", 640, 350, 34, { font: SERIF, it: true, al: "center" }));
+    alpha(ramp(t, 1.1, .8), () => text("Two-wide RV32IMAC with single-precision floating point · running on a Zybo Z7-20 FPGA", 640, 384, 16, { al: "center", col: C.mute }));
+    const w = 120 * ramp(t, 1.4, .8); g.fillStyle = C.navy; g.fillRect(632 - w, 414, w, 5); g.fillStyle = C.red; g.fillRect(648, 414, w, 5);
+  });
+}
+const introCaps = [[0, "Here is a short program: one slow divide, and work that does not depend on it."],
+  [3.4, "Athena fetches two instructions at a time and holds each one until its inputs are ready."],
+  [6.8, "Five of its units will run them, in whatever order they become ready."],
+  [9.8, "The reorder buffer remembers the original order, and makes results permanent in that order."]];
+function pick(list, t, end) { let i = 0; while (i + 1 < list.length && t >= list[i + 1][0]) i++;
+  const [t0, s] = list[i], t1 = i + 1 < list.length ? list[i + 1][0] : end; caption(s, Math.min(ramp(t, t0, .35), 1 - ramp(t, t1 - .3, .3))); }
+function sceneIntro(t) {
+  const q = s => ramp(t, s, .7);
+  header("The core", q(0)); program(C0 - 1, 0, q(0));
+  coreStatic(q(3.2), q(3.5), q(4.6), q(6.8), q(9.8), q(10.6)); counters(C0 - 1, q(10.6));
+  pick(introCaps, t, T_INTRO);
+}
+function sceneRun(t) {
+  let c = C1; while (c > C0 && t < start[c]) c--;
+  const dt = t - start[c];
+  let i = captions.length - 1; while (i > 0 && captions[i][0] > c) i--;
+  let h = i; while (!captions[h][1]) h--;
+  header(captions[h][1], ramp(t, start[captions[h][0]], .35));
+  program(c, dt, 1); coreStatic(1, 1, 1, 1, 1, 1); dynamic(c, dt); counters(c, 1);
+  const t1 = i + 1 < captions.length ? start[captions[i + 1][0]] : T_ORDER;
+  caption(captions[i][2], Math.min(ramp(t, start[captions[i][0]], .3), 1 - ramp(t, t1 - .25, .25)));
+}
+function sceneOrder(t) {
+  alpha(Math.min(ramp(t, 0, .5), 1 - ramp(t, L_ORDER - .4, .4)), () => {
+    text("Finished out of order, committed in order", 640, 92, 46, { font: SERIF, al: "center" });
+    text("The same ten instructions, sorted two ways. Crossing lines are instructions that overtook an older one.", 640, 122, 15, { al: "center", col: C.mute });
+    const fin = [...good].sort((a, b) => a.complete - b.complete || a.id - b.id), n = good.length, X = i => 178 + i * 101;
+    text("Order they", 96, 202, 17, { font: SERIF, al: "center" }); text("finished", 96, 222, 17, { font: SERIF, al: "center" });
+    text("Order they", 96, 430, 17, { font: SERIF, al: "center" }); text("committed", 96, 450, 17, { font: SERIF, al: "center" });
+    const late = good.filter(x => x.complete >= insts[0].complete);
+    fin.forEach((x, i) => {
+      const j = good.indexOf(x), p = ramp(t, .6 + i * .22, .4), q = ramp(t, 3.2 + j * .18, .6), slow = late.includes(x);
+      alpha(p, () => { token(X(i), 198, x, true, slow); text(`cycle ${x.complete - C0 + 1}`, X(i) + TW / 2, 188, 11.5, { al: "center", col: C.mute }); });
+      if (q > 0) { const x0 = X(i) + TW / 2, x1 = X(j) + TW / 2, y0 = 228, y1 = 422; g.save(); g.beginPath(); g.rect(0, y0, 1280, (y1 - y0) * q); g.clip();
+        g.strokeStyle = slow ? C.red : C.navy; g.globalAlpha *= .75; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(x0, y0 + 90, x1, y1 - 90, x1, y1); g.stroke(); g.restore();
+        alpha(clamp(q * 3 - 2), () => { token(X(j), 424, x, true, slow); text(`cycle ${x.commit - C0 + 1}`, X(j) + TW / 2, 468, 11.5, { al: "center", col: C.mute }); }); }
+    });
+    const early = n - late.length;
+    alpha(ramp(t, 5.8, .6), () => { text(`${early} of ${n} instructions finished while the divide was still running.`, 640, 548, 28, { font: SERIF, al: "center" });
+      text("Red: the divide and the two instructions that needed its result. They finish last, but their commit order never changes.", 640, 578, 15, { al: "center" }); });
+    text("Every cycle and value shown comes from simulating the core's RTL on this program.", 640, 680, 12, { al: "center", col: C.mute });
+  });
+}
+function sceneResult(t) {
+  alpha(ramp(t, 0, .5), () => {
+    text("21% fewer cycles on a real workload", 640, 100, 46, { font: SERIF, al: "center" });
+    text("FreeRTOS running CoreMark, start to finish, in RTL simulation", 640, 130, 16, { al: "center", col: C.mute });
+    [["My earlier in-order core", 379141, "0.88", C.gray], ["Athena, out of order", 300763, "1.11", C.navy]].forEach(([l, v, ipc, col], i) => {
+      const y = 190 + i * 74, w = 560 * v / 379141 * ramp(t, .6 + i * .5, 1.1);
+      text(l, 400, y + 29, 21, { font: SERIF, al: "right" }); box(418, y, Math.max(w, 1), 44, { fill: col, stroke: null, r: 4 });
+      alpha(ramp(t, 1.5 + i * .5, .4), () => { text(`${v.toLocaleString("en-US")} cycles`, 430 + w, y + 20, 15, { w: 600 }); text(`${ipc} instructions per cycle`, 430 + w, y + 38, 12.5, { col: C.mute }); });
+    });
+    alpha(ramp(t, 3.2, .6), () => {
+      text("It also runs on real hardware.", 640, 412, 28, { font: SERIF, al: "center" });
+      text("On a Zybo Z7-20 (Zynq-7020) at 35.7 MHz, FreeRTOS runs and CoreMark passes its self-checks.", 640, 444, 16, { al: "center" });
+      text("Every retired instruction is checked against the Spike reference model, across more than 6,000 test programs.", 640, 470, 16, { al: "center" }); });
+    text("Both cores are two-wide and ran the same workload. Cycle counts are from simulation, not from the board.", 640, 600, 12, { al: "center", col: C.mute });
+    alpha(ramp(t, 4.2, .6), () => text("github.com/hhlong7/RV32IMACZ", 640, 650, 24, { font: SERIF, al: "center" }));
+  });
+}
+function render(t) {
+  g.setTransform(1.5, 0, 0, 1.5, 0, 0); g.globalAlpha = 1; g.fillStyle = C.bg; g.fillRect(0, 0, 1280, 720);
+  if (t < T_TITLE) sceneTitle(t);
+  else if (t < T_TITLE + T_INTRO) sceneIntro(t - T_TITLE);
+  else if (t < T_ORDER) sceneRun(t);
+  else if (t < T_RES) sceneOrder(t - T_ORDER);
+  else sceneResult(t - T_RES);
+}
+// Recorder interface (tools/record_story_video.mjs). Opened normally, the page just plays.
+window.story = { total: TOTAL, start, order: T_ORDER, result: T_RES, render,
+  grab(t, type = "image/jpeg") { render(t); return cv.toDataURL(type, .95).split(",")[1]; } };
+window.ready = Promise.all(['16px "Instrument Serif"', 'italic 16px "Instrument Serif"', '400 16px "Instrument Sans"', '600 16px "Instrument Sans"'].map(f => document.fonts.load(f)));
+if (!location.hash.includes("record")) { const t0 = performance.now(); (function loop(n) { render(((n - t0) / 1000) % TOTAL); requestAnimationFrame(loop); })(t0); }
+</script>
+</body>
+</html>
