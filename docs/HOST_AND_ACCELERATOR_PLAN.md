@@ -1,10 +1,12 @@
 # Plan: JTAG Host Bridge and Matrix-Multiply Accelerator (Zybo Z7-20)
 
-Status: step 1 (host bridge) is implemented and verified in simulation
-(`board/host_bridge.sv`, `tools/vivado/host.tcl`, `tools/run_board_test.sh
-host`). The first board build with the bridge (2026-10-27) meets timing at
-35.7 MHz (worst setup slack +0.254 ns, 42,958 LUTs; `reports/vivado/zybo/`);
-loading and running a program on the board is next. Step 2 (accelerator) has
+Status: step 1 (host bridge) is done (`board/host_bridge.sv`,
+`tools/vivado/host.tcl`, `tools/run_board_test.sh host`). The build with the
+bridge meets timing at 35.7 MHz (worst setup slack +0.254 ns, 42,958 LUTs;
+`reports/vivado/zybo/`). On the board it loaded and verified CoreMark (4,221
+words) in 26.2 seconds, ran it, and read back its score
+([FPGA.md](FPGA.md#measured-coremark-score)). Typing to a program
+(`otter_send`) has been checked in simulation only. Step 2 (accelerator) has
 not started.
 Differences from the plan below: the core is not held at power-up (the
 bitstream's built-in program still runs), the bridge also reads memory back

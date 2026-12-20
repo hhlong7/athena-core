@@ -188,7 +188,7 @@ source tools/vivado/host.tcl
 otter_connect                  ;# finds the board, checks the bridge
 otter_load coremark.mem        ;# holds the core, loads, reads back to verify
 otter_run                      ;# starts it
-otter_console 60               ;# prints its output (waits up to 60 s)
+otter_console 60               ;# prints its output (returns after 60 s of silence)
 ```
 
 | Command | Does |
@@ -203,9 +203,9 @@ otter_console 60               ;# prints its output (waits up to 60 s)
 | `otter_read <addr> [n]` | read memory words (core stopped) |
 | `otter_status`, `otter_detach` | state; let a running program print without waiting for the laptop |
 
-Each JTAG transaction takes on the order of a millisecond, so loading
-CoreMark (about 4,200 words, plus the read-back) takes some seconds, and
-console output arrives in bursts as it is polled.
+Loading CoreMark (4,221 words, plus the read-back) took 26 seconds on the
+board, about 3 ms per JTAG transaction, and console output arrives in bursts
+as it is polled.
 
 While the laptop is attached (`otter_load` / `otter_run` attach it), a
 program that prints faster than the console is read waits for room; when

@@ -22,10 +22,29 @@ reports "Correct operation validated", and every LED blinks green.
 | Block RAM | 48 of 140 tiles (64 KB of memory, three copies) |
 | DSP slices | 6 |
 
-The score itself has not been read off the board yet (that needs a
-USB-serial adapter on Pmod JE). In simulation of the same board image the
-core reaches **3.1 CoreMark/MHz**, which would be about 110 CoreMark
-iterations per second at 35.7 MHz.
+The table is the build without the JTAG host bridge. With the bridge it is
+42,958 LUTs (81%), 25,563 flip-flops, 51 block RAM tiles, 6 DSP slices, and
++0.254 ns of setup slack at the same clock (`reports/vivado/zybo/summary.txt`).
+
+### Measured CoreMark score
+
+Read from the board over the JTAG host bridge in December 2026:
+
+| CoreMark on the Zybo Z7-20 | |
+| --- | ---: |
+| Score | **3.816 CoreMark/MHz** (the program prints 3.815) |
+| Iterations per second | 136.3 at 35.7 MHz |
+| Timed run | 2,000 iterations, 524,168,670 cycles, 14.7 seconds |
+| Cycles per iteration | 262,084 |
+| Compiler flags | `-O2 -march=rv32imac_zicsr_zifencei -mabi=ilp32` |
+| Result | "Correct operation validated" (`crcfinal` 0x4983) |
+
+Simulation agrees: going from 1 to 2 to 4 iterations of the simulation
+workload adds about 262,300 cycles per iteration, within 0.1% of the board.
+`tools/run_board_test.sh coremark` reports a lower 3.11 CoreMark/MHz. It times
+a single iteration with a pretend 20 kHz clock, and that one iteration takes
+about 59,000 cycles more than a repeated one (the cause has not been traced),
+so use it as a pass/fail check, not as a score.
 
 On the LEDs:
 

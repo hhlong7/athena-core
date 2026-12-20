@@ -76,8 +76,8 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
 - **A full flow on one design:** RTL, verification, FPGA, and a chip-area
   study, each with measured numbers.
 - **JTAG host bridge:** loads and runs a program over the board's USB cable
-  without rebuilding the bitstream (`tools/vivado/host.tcl`). The build with
-  the bridge meets timing at 35.7 MHz; it has not been run on the board yet.
+  without rebuilding the bitstream (`tools/vivado/host.tcl`). On the Zybo it
+  loaded and verified CoreMark in 26 seconds, ran it, and read back the score.
 - **ASIC study:** the same RTL through Yosys and OpenROAD on the NanGate45
   library ([asic/](asic/README.md)). Synthesis is done: 0.372 mm² and about
   237 MHz before place and route.
@@ -89,11 +89,11 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
 | --- | --- | --- |
 | Performance | IPC 1.106 on FreeRTOS + CoreMark (300,763 cycles) | RTL simulation, `tools/run_freertos_coremark.sh` |
 | vs the in-order core | 21% fewer cycles than the 7-stage dual-issue in-order core it replaced (379,141 cycles) | [PERFORMANCE.md](docs/PERFORMANCE.md) |
-| CoreMark | 3.1 CoreMark/MHz | Simulation of the board's program image |
+| CoreMark | 3.816 CoreMark/MHz, 136 iterations per second at 35.7 MHz | Measured on the Zybo Z7-20, [FPGA.md](docs/FPGA.md) |
 | Branch prediction | 4,691 mispredictions on FreeRTOS + CoreMark, down from 11,476 on the in-order core | [PERFORMANCE.md](docs/PERFORMANCE.md) |
 | Caches | 99.2% I-cache hits, 98.1% D-cache hits on FreeRTOS + CoreMark | Run report from `tb/tb_core.sv` |
 | FPGA clock | 35.7 MHz on the Zybo Z7-20, up from about 8 MHz before timing closure | Vivado post-route, [FPGA.md](docs/FPGA.md) |
-| FPGA resources | 41,959 LUTs (79%), 22,859 flip-flops, 48 block RAM tiles, 6 DSP slices | Vivado post-route |
+| FPGA resources | 41,959 LUTs (79%), 22,859 flip-flops, 48 block RAM tiles, 6 DSP slices (the JTAG bridge adds about 1,000 LUTs) | Vivado post-route, [FPGA.md](docs/FPGA.md) |
 | On hardware | CoreMark reports "Correct operation validated" | Zybo Z7-20 |
 | Verification | 214 of 214 lockstep programs match Spike, 23 of 23 regression tests, 46 of 46 coverage bins | `tools/run_verification_quality.sh` |
 | ASIC (NanGate45) | 0.372 mm², 209,464 cells, about 237 MHz before place and route | Yosys + OpenSTA, [asic/README.md](asic/README.md) |
@@ -324,18 +324,16 @@ node tools/record_story_video.mjs --speed 2 --fps 15 --width 1080 --out docs/med
 ## Status and goals
 
 Done: the out-of-order core, FP subset, verification flow and CI, FPGA
-timing closure at 35.7 MHz, CoreMark on the board, the JTAG bridge in
-simulation, and ASIC synthesis.
+timing closure at 35.7 MHz, the JTAG bridge and a measured CoreMark score on
+the board, and ASIC synthesis.
 
 Next:
 
-1. Run the JTAG bridge on the board and read a CoreMark score straight from
-   the hardware.
-2. ASIC place and route, then timing work on the reorder-buffer-head path
+1. ASIC place and route, then timing work on the reorder-buffer-head path
    (the worst path on both the FPGA and the ASIC), then a sweep of the size
    parameters against area and IPC.
-3. A UVM testbench, starting with the integer multiplier and divider.
-4. A matrix-multiply accelerator on the FPGA's DSP slices, measured against
+2. A UVM testbench, starting with the integer multiplier and divider.
+3. A matrix-multiply accelerator on the FPGA's DSP slices, measured against
    the same multiply in plain RISC-V code.
-5. Later: a non-blocking D-cache, a stride prefetcher, return-stack repair,
+4. Later: a non-blocking D-cache, a stride prefetcher, return-stack repair,
    a larger reorder buffer.
