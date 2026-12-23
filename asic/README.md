@@ -6,6 +6,10 @@ The Athena core (with its caches) through an RTL-to-layout flow using open tools
 This is an implementation study: nothing is manufactured, and open-library results are
 not sign-off quality.
 
+The NanGate45 flow is finished through a routed layout (results below). The same
+RTL is now going through SKY130, a manufacturable 130 nm process whose open flow
+includes DRC, LVS and antenna checks: see [SKY130](#sky130).
+
 ## Running it
 
 Needs Docker. The image has no Apple Silicon build, so it runs under x86
@@ -39,7 +43,26 @@ files have four read ports, which one-port macros do not match.
 
 ## Results
 
-Synthesis on NanGate45, typical corner, 10 ns target (2026-11-02):
+### Routed layout, NanGate45
+
+Full flow, typical corner, 10 ns target (100 MHz):
+
+| | Synthesis | Placement | Clock tree | Final, routed wires |
+| --- | --- | --- | --- | --- |
+| Setup slack | +5.79 ns | +5.45 ns | +5.42 ns | **+5.40 ns** |
+| Hold slack | - | - | +0.09 ns | **+0.09 ns** |
+| Estimated maximum clock | 237 MHz | 220 MHz | 219 MHz | **217 MHz** |
+
+- Timing is met at 100 MHz. 217 MHz is an estimate from that run's slack; no run
+  has targeted it.
+- The router finished with 0 design rule violations. That covers the routing
+  only: full-layout DRC, LVS and antenna checks were not run on NanGate45.
+- Power is about 41 mW at 100 MHz with the tool's default activity, not a real
+  program's.
+
+### Synthesis, NanGate45
+
+Typical corner, 10 ns target (2026-11-02):
 
 | Metric | Value |
 | --- | --- |
@@ -74,3 +97,49 @@ because optimization stops at module boundaries, so compare shares, not sizes):
 | Integer multiplier, divider, ALUs | 3% |
 
 The remaining 8% is the logic in the core's top level and small blocks.
+
+## SKY130
+
+[LibreLane](https://github.com/librelane/librelane), the successor to OpenLane,
+takes the same RTL to GDS on SKY130 (`sky130_fd_sc_hd` cells) and then runs DRC
+(Magic and KLayout), LVS (Netgen), antenna checks, and timing over slow, typical
+and fast corners. Needs Docker; the image is native on Apple Silicon and x86.
+
+```bash
+make -C asic/sky130 pdk     # once: about 2 GB of SKY130 files, into ~/.ciel
+make -C asic/sky130 smoke   # LibreLane's small example, about a minute
+make -C asic/sky130 synth   # Athena, synthesis
+make -C asic/sky130 size    # place it at three chip sizes, print the congestion
+make -C asic/sky130 layout UTIL=20   # take one size to GDS and signoff
+```
+
+`UTIL` is the percent of the core area the synthesized cells fill, so a lower
+number is a bigger chip with more room for wires. Pick the highest one whose
+congestion is about 1.0 or less. The first layout used 40: the placer reported
+1.66, and the run was stopped after 65 minutes in global routing. Give Docker
+about 12 GB of memory.
+
+`TO=<step>` stops early, `make resume FROM=<step>` continues, and
+`CLOCK_PERIOD_NS` sets the clock target. Settings are in
+[sky130/config.yaml](sky130/config.yaml); results land in `asic/run/sky130/`.
+
+### Synthesis, SKY130
+
+40 ns target (25 MHz), before layout, so with no wire delays (2026-12-22):
+
+| Metric | Value |
+| --- | --- |
+| Cell area | 2.22 mm² |
+| Cells | 238,615 |
+| Setup slack: slow / typical / fast corner | +15.4 / +24.6 / +27.2 ns |
+| Hold slack: slow / typical / fast corner | +0.56 / +0.16 / +0.02 ns |
+
+The slow corner is 100 °C at 1.60 V, typical 25 °C at 1.80 V, fast -40 °C at
+1.95 V. LibreLane adds clock uncertainty and a timing derate that the NanGate45
+run did not have, so the two sets of slacks are not comparable.
+
+LibreLane's check stopped the first run on 298 combinational loops, all from
+loop temporaries in `StoreBuffer.sv` that kept an old value on some paths.
+Synthesis had removed them from the final netlist, but the RTL now gives every
+temporary a value, and the check reports none. Regression and the 214 lockstep
+programs still pass.

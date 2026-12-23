@@ -143,7 +143,6 @@ module StoreBuffer #(
     always_comb begin
         int entry_idx;
         int age;
-        int scan;
         logic [31:0] aligned_entry_data;
         logic same_word;
         logic [3:0] overlap_mask;
@@ -151,9 +150,16 @@ module StoreBuffer #(
         forward_hit = 1'b0;
         forward_conflict = 1'b0;
         forward_data_word = 32'b0;
+        // Defaults for the loop temporaries, so no path leaves them holding an
+        // old value (lint and synthesis see that as a latch or a logic loop).
+        entry_idx = 0;
+        age = 0;
+        aligned_entry_data = 32'b0;
+        same_word = 1'b0;
+        overlap_mask = 4'b0000;
 
         if (query_valid) begin
-            for (scan = 0; scan < DEPTH; scan = scan + 1) begin
+            for (int scan = 0; scan < DEPTH; scan = scan + 1) begin
                 if ((scan < count_q) && ~forward_hit && ~forward_conflict) begin
                     age = count_q - 1 - scan;
                     entry_idx = phys_index_from_head(age, head_q);

@@ -79,8 +79,8 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
   without rebuilding the bitstream (`tools/vivado/host.tcl`). On the Zybo it
   loaded and verified CoreMark in 26 seconds, ran it, and read back the score.
 - **ASIC study:** the same RTL through Yosys and OpenROAD on the NanGate45
-  library ([asic/](asic/README.md)). Synthesis is done: 0.372 mm² and about
-  237 MHz before place and route.
+  library ([asic/](asic/README.md)), from synthesis to a routed layout that meets
+  timing at 100 MHz. A SKY130 layout with DRC and LVS is in progress.
 - **Pipeline animation** generated from real RTL traces (above).
 
 ## Results at a glance
@@ -96,7 +96,7 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
 | FPGA resources | 41,959 LUTs (79%), 22,859 flip-flops, 48 block RAM tiles, 6 DSP slices (the JTAG bridge adds about 1,000 LUTs) | Vivado post-route, [FPGA.md](docs/FPGA.md) |
 | On hardware | CoreMark reports "Correct operation validated" | Zybo Z7-20 |
 | Verification | 214 of 214 lockstep programs match Spike, 23 of 23 regression tests, 46 of 46 coverage bins | `tools/run_verification_quality.sh` |
-| ASIC (NanGate45) | 0.372 mm², 209,464 cells, about 237 MHz before place and route | Yosys + OpenSTA, [asic/README.md](asic/README.md) |
+| ASIC (NanGate45) | Routed layout, timing met at 100 MHz (typical corner), 0 routing DRC violations; 0.372 mm² of cells after synthesis | OpenROAD + OpenSTA, [asic/README.md](asic/README.md) |
 
 ## Architecture
 
@@ -301,7 +301,7 @@ node tools/record_story_video.mjs --speed 2 --fps 15 --width 1080 --out docs/med
 | `test_files/` | Directed assembly tests, lockstep programs, generated memory images |
 | `tools/` | Build, test, lockstep, performance, visualization scripts; `tools/vivado/` for the FPGA |
 | `board/` | Zybo Z7-20 top, UART, JTAG host bridge; `board/basys3/` is the original Basys 3 wrapper (the core no longer fits it) |
-| `asic/` | OpenROAD-Flow-Scripts setup for the NanGate45 study |
+| `asic/` | Chip-flow setups: OpenROAD-Flow-Scripts for NanGate45, LibreLane for SKY130 (`asic/sky130/`) |
 | `software/` | FreeRTOS + CoreMark, the board demo, the animation's demo programs |
 | `docs/` | Topic docs, plans, performance history, diagrams, media |
 | `reports/` | Vivado timing and utilization reports |
@@ -325,11 +325,11 @@ node tools/record_story_video.mjs --speed 2 --fps 15 --width 1080 --out docs/med
 
 Done: the out-of-order core, FP subset, verification flow and CI, FPGA
 timing closure at 35.7 MHz, the JTAG bridge and a measured CoreMark score on
-the board, and ASIC synthesis.
+the board, and a routed NanGate45 layout.
 
 Next:
 
-1. ASIC place and route, then timing work on the reorder-buffer-head path
+1. A SKY130 layout with DRC and LVS, then timing work on the reorder-buffer-head path
    (the worst path on both the FPGA and the ASIC), then a sweep of the size
    parameters against area and IPC.
 2. A UVM testbench, starting with the integer multiplier and divider.

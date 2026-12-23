@@ -32,8 +32,9 @@ build, so on a Mac it runs under x86 emulation and is slower.
 | --- | --- | --- |
 | 0 | Make the RTL ASIC-ready | Done |
 | 1 | Synthesis and first timing | Done |
-| 3 | Physical design (place and route) | Next |
-| 2 | Timing optimization | After the first routed run |
+| 3 | Physical design on NanGate45 (place and route) | Done |
+| 3b | SKY130 layout with DRC, LVS and multi-corner timing | In progress |
+| 2 | Timing optimization | After SKY130 |
 | 4 | Design space sweep | Not started |
 | 5 | Automation and writeup | Partly started |
 
@@ -77,7 +78,7 @@ Vivado found on the FPGA. Area by module (from a hierarchical run): reservation
 stations and memory queue 25%, L1 caches 23%, reorder buffer 11%, register
 files 7%, branch predictor 6%, rename table 6%, FP units 5%, CSR file 5%.
 
-## Phase 3: physical design (next)
+## Phase 3: physical design on NanGate45 (done)
 
 ```bash
 make -C asic floorplan
@@ -100,19 +101,30 @@ area, and power are recorded in `asic/README.md`.
 
 Risks:
 
-- **Memory.** About 210,000 cells is large for the open flow. Docker needs
-  about 14 GB (Docker Desktop: Settings > Resources > Memory limit, then Apply
-  & restart); the Mac has 18 GB. If it still runs out, lower the cell count
-  first (smaller stations or caches, reported as a separate configuration).
+- **Memory.** Less than feared: the run peaked at 2.3 GB through clock tree
+  synthesis.
 - **Run time.** Synthesis alone takes about 17 minutes under emulation; expect
   hours for place and route.
 - **Disk.** The image is 6 GB and each run adds more; keep at least 20 GB free.
 - **Congestion.** If routing fails, lower `CORE_UTILIZATION` (a larger die).
 
-## Gate-level simulation (with Phase 3)
+Result: routed with 0 routing violations and timing met at 100 MHz (typical
+corner). Numbers are in [asic/README.md](../asic/README.md).
+
+## Phase 3b: SKY130 layout and signoff (in progress)
+
+NanGate45 cannot be manufactured, and the flow has no LVS rules for it. SKY130 is
+a real 130 nm process with open rules, so the same RTL goes through it with
+LibreLane (`asic/sky130/`). Expect cells about 4.5 times larger and a slower
+clock; results are not comparable with NanGate45.
+
+Done when, on the final layout: Magic and KLayout DRC, Netgen LVS and the antenna
+check are clean, and setup and hold are met at every corner.
+
+## Gate-level simulation
 
 Run the lockstep and regression tests on the synthesized netlist, with the
-NanGate45 cell models, to show the gates behave like the RTL. The registers,
+SKY130 cell models, to show the gates behave like the RTL. The registers,
 branch table and ROB banks have no power-up value in this build, so the test
 bench has to load the same initial values the FPGA build uses before reset
 ends. Done when: the directed lockstep programs match Spike on the netlist.

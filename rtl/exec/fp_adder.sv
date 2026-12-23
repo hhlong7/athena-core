@@ -146,6 +146,7 @@ module fp_adder (
         s2_d.special_result = s1_q.special_result;
         s2_d.special_flags = s1_q.special_flags;
         s2_d.sign = s1_q.sign_big;
+        msb = 0;
 
         sum = s1_q.eff_sub ? ({1'b0, s1_q.big_sig} - {1'b0, s1_q.small_sig})
                            : ({1'b0, s1_q.big_sig} + {1'b0, s1_q.small_sig});

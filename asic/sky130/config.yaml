@@ -1,0 +1,24 @@
+# LibreLane configuration for Athena on SKY130 (sky130_fd_sc_hd cells).
+# Run through `make -C asic/sky130`, which adds VERILOG_FILES from rtl.f and
+# the clock period and chip size (UTIL).
+DESIGN_NAME: otter_core_asic
+CLOCK_PORT: CLK
+
+VERILOG_DEFINES: [OTTER_ASIC, OTTER_ASIC_SYNTH]
+USE_SLANG: true
+
+# The memories sit outside the block, so inputs and outputs each get a fifth
+# of the clock period, as in the NanGate45 run.
+IO_DELAY_CONSTRAINT: 20
+
+# One corner at a time in the final timing run, to limit memory.
+STA_THREADS: 1
+
+# Build the clock tree and repair timing at the two worst corners: slow cells
+# with the slowest wires for setup, fast cells with the fastest wires for hold.
+# The default loads all nine corners at once and needs over 7.5 GB.
+RSZ_CORNERS: [max_ss_100C_1v60, min_ff_n40C_1v95]
+CTS_CORNERS: [max_ss_100C_1v60, min_ff_n40C_1v95]
+
+# Fail the run on a setup violation at any corner, not only the typical ones.
+SETUP_VIOLATION_CORNERS: ["*"]
