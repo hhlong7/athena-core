@@ -15,6 +15,8 @@
 //   Simulation loads the banks from MEM_FILE; synthesis loads bank b from
 //   MEM_FILE.bank<b>.mem (tools/vivado/otter_common.tcl writes those files;
 //   the .mem ending lets a Vivado project recognize them as memory files).
+//   The bank is a module of its own because Synplify silently drops $readmemh
+//   for a memory declared inside a generate loop.
 //////////////////////////////////////////////////////////////////////////////////
 module imem #(
     parameter MEM_FILE = "Test_All.mem"
@@ -72,27 +74,22 @@ module imem #(
 
     generate
         for (genvar b = 0; b < 8; b++) begin : g_bank
-            (* ram_style = "block" *) logic [31:0] ram [0:2047];
-            logic [31:0] q;                 // registered read data
-`ifdef SYNTHESIS
             localparam logic [7:0] DIGIT = 8'h30 + b;
-            initial $readmemh({MEM_FILE, ".bank", DIGIT, ".mem"}, ram);
-`else
+            logic [31:0] q;                 // registered read data
+            logic [3:0] we;
+            assign we = (snoop_in_ram && snoop_bank == 3'(b)) ? byte_enable : 4'b0000;
+
+            imem_bank #(.MEM_FILE({MEM_FILE, ".bank", DIGIT, ".mem"})) BANK (
+                .CLK(CLK), .raddr(read_line), .q(q),
+                .we(we), .waddr(snoop_line), .wdata(write_word)
+            );
+`ifndef SYNTHESIS
             initial begin
                 #0;     // after the image is loaded
                 for (int l = 0; l < 2048; l++)
-                    ram[l] = image[l * 8 + b];
+                    BANK.ram[l] = image[l * 8 + b];
             end
 `endif
-
-            always_ff @(posedge CLK) begin
-                if (snoop_in_ram && snoop_bank == 3'(b)) begin
-                    for (int i = 0; i < 4; i++)
-                        if (byte_enable[i])
-                            ram[snoop_line][i*8 +: 8] <= write_word[i*8 +: 8];
-                end
-                q <= ram[read_line];
-            end
         end
     endgenerate
 
@@ -107,5 +104,30 @@ module imem #(
     assign w5 = g_bank[5].q;
     assign w6 = g_bank[6].q;
     assign w7 = g_bank[7].q;
+endmodule
+
+// One bank: 2048 x 32 block RAM, synchronous read, byte-enabled write. A read of
+// the word being written returns the old word.
+module imem_bank #(
+    parameter MEM_FILE = "Test_All.mem.bank0.mem"
+) (
+    input logic CLK,
+    input logic [10:0] raddr,
+    output logic [31:0] q,
+    input logic [3:0] we,
+    input logic [10:0] waddr,
+    input logic [31:0] wdata
+);
+    (* ram_style = "block" *) logic [31:0] ram [0:2047];
+`ifdef SYNTHESIS
+    initial $readmemh(MEM_FILE, ram);
+`endif
+
+    always_ff @(posedge CLK) begin
+        for (int i = 0; i < 4; i++)
+            if (we[i])
+                ram[waddr][i*8 +: 8] <= wdata[i*8 +: 8];
+        q <= ram[raddr];
+    end
 endmodule
 // i love cpe333

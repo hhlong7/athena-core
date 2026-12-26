@@ -32,10 +32,8 @@ module REG_FILE(
     //Initialize all registers to 0. 
 `ifndef OTTER_ASIC_SYNTH
     initial begin
-    static int i = 0;
-        for (i = 0; i < 32; i++) begin
-        ram[i] = 0;
-        end
+        for (int i = 0; i < 32; i++)
+            ram[i] = 32'b0;
     end
 `endif
     
