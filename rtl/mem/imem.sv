@@ -17,6 +17,8 @@
 //   the .mem ending lets a Vivado project recognize them as memory files).
 //   The bank is a module of its own because Synplify silently drops $readmemh
 //   for a memory declared inside a generate loop.
+//   OTTER_NO_MEM_INIT builds the memories without contents, for a board whose
+//   loader writes the program (LOAD_* ports) before it releases reset.
 //////////////////////////////////////////////////////////////////////////////////
 module imem #(
     parameter MEM_FILE = "Test_All.mem"
@@ -120,7 +122,9 @@ module imem_bank #(
 );
     (* ram_style = "block" *) logic [31:0] ram [0:2047];
 `ifdef SYNTHESIS
+`ifndef OTTER_NO_MEM_INIT
     initial $readmemh(MEM_FILE, ram);
+`endif
 `endif
 
     always_ff @(posedge CLK) begin

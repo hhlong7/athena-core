@@ -59,9 +59,11 @@ module Memory #(
 
     (* ram_style = "block" *) logic [31:0] memory [0:16383];
 
+`ifndef OTTER_NO_MEM_INIT       // see imem.sv
     initial begin
         $readmemh(MEM_FILE, memory, 0, 16383);
     end
+`endif
 
     assign wordAddr2 = MEM_ADDR2[15:2];
     assign byteOffset = MEM_ADDR2[1:0];
