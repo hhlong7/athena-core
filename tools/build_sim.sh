@@ -25,8 +25,13 @@ trap 'rm -f "$log"' EXIT
 cd "$ROOT"
 status=0
 # shellcheck disable=SC2086  # IVERILOG_FLAGS is a word list on purpose
-iverilog -g2012 ${IVERILOG_FLAGS:-} -o "$OUT" -c rtl.f tb/tb_core.sv >"$log" 2>&1 || status=$?
+iverilog -g2012 -Wimplicit ${IVERILOG_FLAGS:-} -o "$OUT" -c rtl.f tb/tb_core.sv >"$log" 2>&1 || status=$?
 
 grep -v -e "sorry: constant selects in always_\* processes" \
         -e "sorry: Case unique/unique0 qualities are ignored" "$log" || true
+# A name used above its declaration silently becomes a new one-bit wire.
+if grep -q "implicit definition of wire" "$log"; then
+    echo "error: implicit wire (declare the signal before its first use)" >&2
+    status=1
+fi
 exit "$status"

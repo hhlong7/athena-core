@@ -14,6 +14,7 @@ regression tests, nothing here trusts the program to know the right answer.
   python3 tools/lockstep.py                    # all directed programs
   python3 tools/lockstep.py --random 200       # directed + 200 random seeds
   python3 tools/lockstep.py test_files/lockstep/rv32m.s --keep out/ls
+  python3 tools/lockstep.py --xmem --random 100    # data in external memory
 """
 
 from __future__ import annotations
@@ -35,7 +36,6 @@ import lockstep_random  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LOCKSTEP_DIR = ROOT / "test_files" / "lockstep"
-LINKER_SCRIPT = LOCKSTEP_DIR / "link.ld"
 
 # F covers the core's single-precision subset (fadd/fsub/fmul/fdiv, flw/fsw);
 # test programs only use those FP instructions.
@@ -47,6 +47,13 @@ FAIL_CODE = 2989
 MAX_CYCLES = 400_000
 SPIKE_MAX_INSTRUCTIONS = 2_000_000
 SPIKE_MEMORY = "-m0x2000:0xE000,0x11000000:0x1000"
+XMEM_BASE = 0x8000_0000
+# Set by --xmem: data in external memory, with 0..XMEM_WAIT random wait cycles.
+XMEM = False
+XMEM_WAIT = 3
+# fence_i.s writes instructions into its data and runs them; the core fetches
+# from on-chip memory only.
+XMEM_SKIP = {"fence_i"}
 
 AS = os.environ.get("RISCV_AS", "riscv64-unknown-elf-as")
 LD = os.environ.get("RISCV_LD", "riscv64-unknown-elf-ld")
@@ -125,11 +132,13 @@ def build_program(source: pathlib.Path, workdir: pathlib.Path) -> tuple[pathlib.
     elf = workdir / "prog.elf"
     binary = workdir / "prog.bin"
     mem = workdir / "Test_All.mem"
+    script = LOCKSTEP_DIR / ("link_xmem.ld" if XMEM else "link.ld")
 
     for cmd in (
         [AS, f"-march={ISA}", "-mabi=ilp32", "-I", str(LOCKSTEP_DIR), str(source), "-o", str(obj)],
-        [LD, "-m", "elf32lriscv", "-T", str(LINKER_SCRIPT), str(obj), "-o", str(elf)],
-        [OBJCOPY, "-O", "binary", str(elf), str(binary)],
+        [LD, "-m", "elf32lriscv", "-T", str(script), str(obj), "-o", str(elf)],
+        [OBJCOPY, "-O", "binary", *(["-R", ".data", "-R", ".bss"] if XMEM else []), str(elf), str(binary)],
+        *([[OBJCOPY, "-O", "binary", "-j", ".data", str(elf), str(workdir / "xmem.bin")]] if XMEM else []),
     ):
         result = run(cmd)
         if result.returncode != 0:
@@ -145,12 +154,16 @@ def build_program(source: pathlib.Path, workdir: pathlib.Path) -> tuple[pathlib.
 
     words = (int.from_bytes(image[i : i + 4], "little") for i in range(0, MEM_BYTES, 4))
     mem.write_text("".join(f"{w:08x}\n" for w in words))
+    if XMEM:
+        data = (workdir / "xmem.bin").read_bytes().ljust(MEM_BYTES, b"\0")
+        (workdir / "Test_XMem.mem").write_text(
+            "".join(f"{int.from_bytes(data[i : i + 4], 'little'):08x}\n" for i in range(0, MEM_BYTES, 4)))
     return elf, mem
 
 
 def compile_rtl(out: pathlib.Path) -> None:
     # IVERILOG_FLAGS passes build options through, e.g. -DOTTER_TRUE_LRU.
-    extra = shlex.split(os.environ.get("IVERILOG_FLAGS", ""))
+    extra = shlex.split(os.environ.get("IVERILOG_FLAGS", "")) + (["-DOTTER_XMEM"] if XMEM else [])
     result = run(["iverilog", "-g2012", *extra, "-o", str(out), "-c", str(ROOT / "rtl.f"), str(ROOT / "tb" / "tb_core.sv")],
                  cwd=ROOT)
     if result.returncode != 0:
@@ -216,7 +229,7 @@ def run_spike(elf: pathlib.Path, workdir: pathlib.Path) -> Trace:
             f"--instructions={SPIKE_MAX_INSTRUCTIONS}",
             f"--isa={ISA}",
             "--priv=m",
-            SPIKE_MEMORY,
+            SPIKE_MEMORY + (f",{XMEM_BASE:#x}:0x10000" if XMEM else ""),
             "-l",
             "--log-commits",
             f"--log={log}",
@@ -260,6 +273,7 @@ def run_rtl(sim: pathlib.Path, workdir: pathlib.Path) -> tuple[Trace, str]:
             f"+FAIL_SSEG={FAIL_CODE}",
             f"+MAX_CYCLES={MAX_CYCLES}",
             f"+COMMIT_LOG={log}",
+            f"+XMEM_WAIT={XMEM_WAIT}",
         ],
         cwd=workdir,
     )
@@ -347,7 +361,11 @@ def main() -> int:
     parser.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     parser.add_argument("-v", "--verbose", action="store_true", help="also list every passing program")
     parser.add_argument("--require", action="store_true", help="fail instead of skipping when a tool is missing")
+    parser.add_argument("--xmem", action="store_true", help="put the data in external memory (0x8000_0000)")
+    parser.add_argument("--xmem-wait", type=int, default=3, metavar="N", help="random wait cycles of that memory")
     args = parser.parse_args()
+    global XMEM, XMEM_WAIT
+    XMEM, XMEM_WAIT = args.xmem, args.xmem_wait
 
     for tool in (AS, LD, OBJCOPY, SPIKE, "iverilog", "vvp"):
         if shutil.which(tool) is None:
@@ -363,7 +381,8 @@ def main() -> int:
     if args.programs:
         jobs += [(p.stem, p.resolve()) for p in args.programs]
     elif not args.no_directed:
-        jobs += [(p.stem, p) for p in sorted(LOCKSTEP_DIR.glob("*.s"))]
+        jobs += [(p.stem, p) for p in sorted(LOCKSTEP_DIR.glob("*.s"))
+                 if not (XMEM and p.stem in XMEM_SKIP)]
 
     random_dir = work_root / "random_src"
     random_dir.mkdir(exist_ok=True)

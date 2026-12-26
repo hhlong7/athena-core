@@ -51,6 +51,16 @@ package otter_defs_pkg;
     localparam bit L2_ENABLE = 1'b0;
 `endif
 
+    // Address map: 64 KB of on-chip memory at 0; with the XMEM parameter of
+    // OTTER_MCU, external memory at 0x8000_0000 (256 MB); the rest is devices.
+    // Both memories are cacheable. Instructions come from on-chip memory only.
+    function automatic logic addr_is_xmem(input logic [31:0] addr, input logic xmem);
+        addr_is_xmem = xmem && (addr[31:28] == 4'h8);
+    endfunction
+    function automatic logic addr_is_memory(input logic [31:0] addr, input logic xmem);
+        addr_is_memory = (addr < 32'h0001_0000) || (xmem && (addr[31:28] == 4'h8));
+    endfunction
+
     // RV32 major opcodes (instruction bits [6:0]).
     localparam logic [6:0] OPC_LOAD     = 7'b0000011;
     localparam logic [6:0] OPC_MISC_MEM = 7'b0001111;

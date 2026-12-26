@@ -5,7 +5,11 @@
 // Create Date: 02/23/2023 09:39:49 AM
 // Module Name: datacachefsm
 //////////////////////////////////////////////////////////////////////////////////
-module datacachefsm(
+module datacachefsm
+    import otter_defs_pkg::*;
+#(
+    parameter bit XMEM = 1'b0       // external memory port present
+) (
     input logic clk,
     input logic rst,
     input logic exmemRead,
@@ -31,6 +35,13 @@ module datacachefsm(
     // port until ioReady is high. Always high = the one-cycle MMIO bus.
     input logic ioReady,
 
+    // External memory: xmem_fill_req holds until xmemReady, then eight words
+    // arrive, one in each cycle xmemRvalid is high. Stores to it leave through
+    // mem_we2 like any other and wait for xmemReady.
+    input logic xmemReady,
+    input logic xmemRvalid,
+    output logic xmem_fill_req,
+
     output logic stall,
     output logic enable_write,
     output logic [2:0] select,
@@ -55,6 +66,9 @@ module datacachefsm(
 );
     logic fill_cache;
     logic fill_from_l2_q;
+    logic fill_from_x_q;    // this refill comes from external memory
+    logic fill_beat;        // a refill word is written this cycle
+    logic load_is_x, drain_is_x;
     logic uncached_wait; // waiting for the single-cycle uncached read to return data
     logic uncached_held; // a device read is on the port and the device is not ready
     logic [3:0] count; // counts from 1 to 8 while filling cache lines on a miss
@@ -103,6 +117,10 @@ module datacachefsm(
     // take the port from under the device.
     assign uncached_request = start_uncached_load || uncached_held;
     assign block_addr = {exmemAddr[31:5], 5'b0};
+    assign load_is_x = addr_is_xmem(exmemAddr, XMEM);
+    assign drain_is_x = addr_is_xmem(storebufDrainAddr, XMEM);
+    // On-chip memory and L2 give a word every cycle.
+    assign fill_beat = fill_cache && (!fill_from_x_q || xmemRvalid);
 
     // The oldest store drains whenever the load-miss machinery is idle, even
     // in a cycle where a new store arrives (the buffer enqueues and drains in
@@ -115,9 +133,11 @@ module datacachefsm(
                          ~fill_cache &&
                          ~uncached_wait &&
                          ~uncached_held;
-    // Memory takes a store at once; a device takes it when it is ready, and
-    // the store stays at the buffer head (so later loads wait) until then.
-    assign drain_done = drain_issue && (ioReady || storebufDrainAddr < 32'h0001_0000);
+    // On-chip memory takes a store at once; a device or external memory takes
+    // it when it is ready, and the store stays at the buffer head (so later
+    // loads wait) until then.
+    assign drain_done = drain_issue && (drain_is_x ? xmemReady :
+                                        (ioReady || storebufDrainAddr < 32'h0001_0000));
 
     assign miss_start = start_fill;
     // Registered only: a refill or uncached read is under way. Callers also
@@ -133,23 +153,35 @@ module datacachefsm(
         if (rst) begin
             fill_cache <= 1'b0;
             fill_from_l2_q <= 1'b0;
+            fill_from_x_q <= 1'b0;
+            xmem_fill_req <= 1'b0;
             uncached_wait <= 1'b0;
             uncached_held <= 1'b0;
             count <= 4'd0;
         end else begin
+            if (xmemReady)
+                xmem_fill_req <= 1'b0;
+
             if (fill_cache) begin
                 // Count tracks the eight words in a cache line; once the last
                 // beat has been requested, the refill state drops back to idle.
-                if (count == 4'd8) begin
-                    fill_cache <= 1'b0;
-                    fill_from_l2_q <= 1'b0;
-                    count <= 4'd0;
-                end else begin
-                    count <= count + 4'd1;
+                if (fill_beat) begin
+                    if (count == 4'd8) begin
+                        fill_cache <= 1'b0;
+                        fill_from_l2_q <= 1'b0;
+                        fill_from_x_q <= 1'b0;
+                        count <= 4'd0;
+                    end else begin
+                        count <= count + 4'd1;
+                    end
                 end
             end else if (start_fill) begin
                 fill_cache <= 1'b1;
                 fill_from_l2_q <= l2Hit;
+                fill_from_x_q <= load_is_x && ~l2Hit;
+                // From here the refill owns the port, so a squash of the load
+                // or a newly committed store cannot disturb the burst.
+                xmem_fill_req <= load_is_x && ~l2Hit;
                 count <= 4'd1;
             end else begin
                 fill_from_l2_q <= 1'b0;
@@ -189,10 +221,20 @@ module datacachefsm(
         end else if (start_mem_fill) begin
             // Main-memory refill starts by requesting the first word of the line.
             stall = 1'b1;
-            mem_rden2 = 1'b1;
+            mem_rden2 = ~load_is_x;
             mem_addr2 = block_addr;
             mem_size = 2'd2;
             mem_sign = 1'b0;
+        end else if (fill_cache && fill_from_x_q) begin
+            // One word per xmemRvalid, into L1 and L2 alike.
+            stall = 1'b1;
+            enable_write = fill_beat;
+            select = count[2:0] - 3'b001;
+            last = (count == 4'd8);
+            l2_fill_write = fill_beat;
+            l2_fill_select = count[2:0] - 3'b001;
+            l2_fill_last = (count == 4'd8);
+            mem_addr2 = block_addr;
         end else if (fill_cache) begin
             stall = 1'b1;
 

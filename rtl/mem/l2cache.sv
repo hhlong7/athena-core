@@ -8,7 +8,8 @@
 //   lines current with drained stores, and drops lines an atomic overwrites.
 //////////////////////////////////////////////////////////////////////////////////
 module l2cache #(
-    parameter int LINES = 32
+    parameter int LINES = 32,
+    parameter bit XMEM = 1'b0       // external memory is cacheable too
 ) (
     input logic clk,
     input logic rst,
@@ -69,9 +70,9 @@ module l2cache #(
         end
     endfunction
 
-    assign queryCacheable = (queryAddr < 32'h0001_0000);
-    assign drain_store_cacheable = (drainStoreAddr < 32'h0001_0000);
-    assign atomic_invalidate_cacheable = (atomicInvalidateAddr < 32'h0001_0000);
+    assign queryCacheable = addr_is_memory(queryAddr, XMEM);
+    assign drain_store_cacheable = addr_is_memory(drainStoreAddr, XMEM);
+    assign atomic_invalidate_cacheable = addr_is_memory(atomicInvalidateAddr, XMEM);
 
     assign queryHit = queryValid && queryCacheable && tag_hit[PORT_QUERY];
     assign queryMiss = queryValid && queryCacheable && ~tag_hit[PORT_QUERY];

@@ -31,6 +31,8 @@ python3 tools/check_assembler.py ${REQUIRE_TOOLS[@]+"${REQUIRE_TOOLS[@]}"} | tee
 
 echo; echo "== 5/6 Lockstep vs Spike (directed + ${LOCKSTEP_RANDOM:-200} random programs) =="
 python3 tools/lockstep.py --random "${LOCKSTEP_RANDOM:-200}" ${REQUIRE_TOOLS[@]+"${REQUIRE_TOOLS[@]}"} | tee "$LOG_DIR/lockstep.txt"
+# The same programs with their data in external memory (OTTER_MCU's XMEM port).
+python3 tools/lockstep.py --xmem --random "${LOCKSTEP_XMEM_RANDOM:-60}" ${REQUIRE_TOOLS[@]+"${REQUIRE_TOOLS[@]}"} | tee "$LOG_DIR/lockstep_xmem.txt"
 
 echo; echo "== 6/6 Zybo board simulation (UART terminal, LEDs, switches) =="
 bash tools/run_board_test.sh | tee "$LOG_DIR/board.log"

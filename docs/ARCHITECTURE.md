@@ -94,6 +94,24 @@ takes it. A device load can be on a wrongly predicted path; if it is squashed
 while the device is busy, its read stays on the bus until the device answers,
 and newer stores wait behind it. So device reads must have no side effects.
 
+### External memory (optional)
+
+`OTTER_MCU #(.XMEM(1))` adds a second data memory at `0x8000_0000` to
+`0x8FFF_FFFF`, reached through the `XMEM_*` ports. The default is 0: the board and
+ASIC builds tie the ports off, and every regression test takes the same number of
+cycles as before the ports existed. Instructions still come only from the 64 KB
+of on-chip memory.
+
+- **Loads** are cached like on-chip data. A D-cache miss is one burst of eight
+  words.
+- **Stores** go out one at a time after commit. The core is released when the
+  port accepts the store; `fence` waits until `XMEM_IDLE` says every accepted
+  store has reached memory.
+- **Atomics** read one word, then write one word.
+- **Port rules:** a request holds still until `XMEM_READY`, which must not depend
+  on `XMEM_REQ`. Read words come back in order, one per `XMEM_RVALID` cycle, and
+  the core always takes them.
+
 Milestones: M1 Tomasulo back end, M2 early branch recovery, M3 store-queue
 forwarding, M4 tuning, M5 FPGA timing closure (all done; see the performance
 section and [`docs/TIMING_CLOSURE_PLAN.md`](TIMING_CLOSURE_PLAN.md)). Ideas not

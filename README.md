@@ -98,6 +98,17 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
 | On hardware | CoreMark reports "Correct operation validated" | Zybo Z7-20 |
 | Verification | 214 of 214 lockstep programs match Spike, 24 of 24 regression tests, 46 of 46 coverage bins | `tools/run_verification_quality.sh` |
 | ASIC (NanGate45) | Routed layout, timing met at 100 MHz (typical corner), 0 routing DRC violations; 0.372 mm² of cells after synthesis | OpenROAD + OpenSTA, [asic/README.md](asic/README.md) |
+| ASIC (SKY130) | Full RTL-to-GDS run, 3.9 x 3.9 mm die; DRC and LVS pass, setup and hold met at 25 MHz (typical corner). Antenna repair and the slow corner are left | LibreLane, [asic/README.md](asic/README.md#layout-sky130) |
+
+### Chip layout (SKY130)
+
+<p align="center">
+  <img src="docs/images/athena_sky130_layout.png" alt="Athena's SKY130 chip layout in KLayout: a 3.9 by 3.9 mm die filled with routed standard cells, with the power grid as evenly spaced horizontal and vertical stripes" width="640">
+</p>
+
+The final GDS of the core, opened in KLayout. Each color is a layer; the evenly
+spaced lines are the power grid and the rest is signal wiring. The 64 KB data
+memory and the devices are outside this block.
 
 ## Architecture
 
@@ -334,7 +345,8 @@ Next:
    (the worst path on both the FPGA and the ASIC), then a sweep of the size
    parameters against area and IPC.
 2. A UVM testbench, starting with the integer multiplier and divider.
-3. A matrix-multiply accelerator on the FPGA's DSP slices, measured against
-   the same multiply in plain RISC-V code.
+3. Athena on the PolarFire SoC Icicle Kit, then together with chilliTPU, a 12x12
+   systolic array. The pair already runs LeNet-5 in simulation, in the separate
+   [athena-tpu](https://github.com/hhlong7/athena-tpu) project.
 4. Later: a non-blocking D-cache, a stride prefetcher, return-stack repair,
    a larger reorder buffer.

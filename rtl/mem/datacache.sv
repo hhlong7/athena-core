@@ -10,7 +10,8 @@
 //   invalidate a resident line because they write memory directly.
 //////////////////////////////////////////////////////////////////////////////////
 module datacache #(
-    parameter int LINES = 16
+    parameter int LINES = 16,
+    parameter bit XMEM = 1'b0       // external memory is cacheable too
 ) (
     input logic clk,
     input logic rst,
@@ -82,10 +83,10 @@ module datacache #(
                 merge_store[lane * 8 +: 8] = aligned[lane * 8 +: 8];
     endfunction
 
-    // Internal BRAM-backed data memory is cacheable; MMIO stays uncached.
-    assign loadCacheable = (loadAddr < 32'h0001_0000);
-    assign drain_store_cacheable = (drainStoreAddr < 32'h0001_0000);
-    assign atomic_invalidate_cacheable = (atomicInvalidateAddr < 32'h0001_0000);
+    // Memory is cacheable; MMIO stays uncached.
+    assign loadCacheable = addr_is_memory(loadAddr, XMEM);
+    assign drain_store_cacheable = addr_is_memory(drainStoreAddr, XMEM);
+    assign atomic_invalidate_cacheable = addr_is_memory(atomicInvalidateAddr, XMEM);
 
     // One update per cycle, in this priority: refill beat, atomic
     // invalidate, drained-store merge, load-hit recency update.

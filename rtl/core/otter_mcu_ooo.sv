@@ -37,7 +37,9 @@
 module OTTER_MCU
     import otter_defs_pkg::*;
     import ooo_pkg::*;
-(
+#(
+    parameter bit XMEM = 1'b0           // external memory at 0x8000_0000
+) (
     input logic CLK,
     input logic INTR,
     input logic RESET,
@@ -56,6 +58,24 @@ module OTTER_MCU
     output logic IOBUS_WR,
     output logic [31:0] IOBUS_OUT,
     output logic [31:0] IOBUS_ADDR,
+
+    // External data memory, 0x8000_0000 to 0x8FFF_FFFF, when XMEM is 1. A
+    // request (REQ with WE, BURST, ADDR, WDATA, WSTRB) holds until READY is
+    // high; READY must not depend on REQ. A read returns one word, or the eight
+    // words of a line in order when BURST is high, one in each cycle RVALID is
+    // high; the core always takes them. Finish requests in order. IDLE is high
+    // when every accepted write has reached memory (FENCE waits for it).
+    // With XMEM 0 tie READY, RVALID and RDATA low and IDLE high.
+    output logic XMEM_REQ,
+    output logic XMEM_WE,
+    output logic XMEM_BURST,
+    output logic [31:0] XMEM_ADDR,
+    output logic [31:0] XMEM_WDATA,
+    output logic [3:0] XMEM_WSTRB,
+    input logic XMEM_READY,
+    input logic XMEM_RVALID,
+    input logic [31:0] XMEM_RDATA,
+    input logic XMEM_IDLE,
 
 `ifdef OTTER_ASIC
     // ASIC block (asic/README.md): the instruction memories, the data memory
@@ -1149,7 +1169,7 @@ module OTTER_MCU
     assign recover_target = cdb_br.next_pc;
 
     // ---- Load/store unit ---------------------------------------------------
-    LoadStoreUnit OTTER_LSU (
+    LoadStoreUnit #(.XMEM(XMEM)) OTTER_LSU (
         .clk(CLK), .rst(RESET), .flush(flush), .squash(branch_recover), .squash_tag(recover_tag),
         .ins0_en(ins_mem[0]), .ins0(rs_new0),
         .ins1_en(ins_mem[1]), .ins1(rs_new1),
@@ -1169,6 +1189,16 @@ module OTTER_MCU
         .mem_sign(lsu_mem_sign),
         .mem_dout2(mem_dout2_mem),
         .io_ready(IOBUS_READY),
+        .xmem_req(XMEM_REQ),
+        .xmem_we(XMEM_WE),
+        .xmem_burst(XMEM_BURST),
+        .xmem_addr(XMEM_ADDR),
+        .xmem_wdata(XMEM_WDATA),
+        .xmem_wstrb(XMEM_WSTRB),
+        .xmem_ready(XMEM_READY),
+        .xmem_rvalid(XMEM_RVALID),
+        .xmem_rdata(XMEM_RDATA),
+        .xmem_idle(XMEM_IDLE),
         .atomic_commit_valid(atomic_commit_valid),
         .atomic_commit_write(atomic_commit_write),
         .atomic_commit_op(atomic_commit_op),

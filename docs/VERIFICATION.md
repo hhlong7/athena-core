@@ -21,6 +21,24 @@ Run on October 21, 2026 on the out-of-order core (milestone 4) with
 - Verilator lint: no RTL warnings (only `PROCASSINIT` style warnings in
   `tb/tb_core.sv`)
 
+### External memory port (December 25, 2026)
+
+With the optional external memory port added ([ARCHITECTURE.md](ARCHITECTURE.md#external-memory-optional)):
+
+- Port off (the default): `24 / 24` regression tests with unchanged cycle counts,
+  also with slow devices and with the optional L2; 114 lockstep programs match Spike
+- Port on, every program's data in external memory with random waits: 113 lockstep
+  programs with the default mix and 73 with the `ooo` stress mix match Spike
+  (`tools/lockstep.py --xmem`)
+- Four bugs put in on purpose (a store not waiting for memory, a cache fill
+  counting words that had not arrived, a fence not waiting, an atomic leaving an
+  old cache line) were all caught
+- One real bug found and fixed on the way: with the L2 on, its refill data passed
+  through a one-bit wire, because a signal was used above its declaration.
+  `tools/build_sim.sh` now fails on such implicit wires
+
+These ran on Icarus 13 and Verilator locally, not yet on CI's Icarus 12.
+
 ### Bugs found in the in-order core by the lockstep flow (fixed October 2026)
 
 - D-cache refill wrote zero into word 7 of the line (in L1 and L2) when the

@@ -135,6 +135,10 @@ routing does, and stops the run if wires do not fit.
 
 ### Layout, SKY130
 
+<p align="center">
+  <img src="../docs/images/athena_sky130_layout.png" alt="Final SKY130 GDS of Athena in KLayout" width="520">
+</p>
+
 First complete run, through all of LibreLane's steps (2026-12-25): `UTIL=15`, a die of about
 3.9 x 3.9 mm, 40 ns target (25 MHz), timing from the routed wires.
 

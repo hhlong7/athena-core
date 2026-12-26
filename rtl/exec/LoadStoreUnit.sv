@@ -18,6 +18,8 @@
 //                  forwarding (committed stores), and refill FSM.
 //   Devices        an MMIO access stays on the memory port until io_ready;
 //                  only then is a load done or a store out of the buffer.
+//   External mem   cached like on-chip memory. A miss is one eight-word
+//                  burst; a store is one word, taken when xmem_ready is high.
 //   Atomics        run only at the ROB head with all stores drained:
 //                  read the old word, then commit the read-modify-write.
 //   Output buffer  one completion for the common data bus.
@@ -33,7 +35,8 @@ module LoadStoreUnit
 #(
     parameter int QUEUE_ENTRIES = 8,
     parameter int SQ_ENTRIES = 4,
-    parameter int STOREBUF_DEPTH = 4
+    parameter int STOREBUF_DEPTH = 4,
+    parameter bit XMEM = 1'b0             // external memory at 0x8000_0000
 ) (
     input  logic clk,
     input  logic rst,
@@ -72,6 +75,18 @@ module LoadStoreUnit
     output logic        mem_sign,
     input  logic [31:0] mem_dout2,
     input  logic        io_ready,         // device takes the MMIO access this cycle
+
+    // External memory port (OTTER_MCU's XMEM_* ports).
+    output logic        xmem_req,
+    output logic        xmem_we,
+    output logic        xmem_burst,
+    output logic [31:0] xmem_addr,
+    output logic [31:0] xmem_wdata,
+    output logic [3:0]  xmem_wstrb,
+    input  logic        xmem_ready,
+    input  logic        xmem_rvalid,
+    input  logic [31:0] xmem_rdata,
+    input  logic        xmem_idle,
 
     // Each finished atomic, the cycle after its write (testbench and the
     // reservation).
@@ -209,6 +224,7 @@ module LoadStoreUnit
     logic [3:0] at_op;
     logic atomic_valid, atomic_sc_ok, atomic_write_intent;
     logic at_port_ready, at_write;
+    logic at_is_x, at_got;                // external address; its read has arrived
     logic [31:0] at_new;
     // The D-cache FSM's memory port; atomics take it over while they run.
     logic        fsm_mem_rden2, fsm_mem_we2, fsm_mem_sign;
@@ -258,7 +274,7 @@ module LoadStoreUnit
         .forward_data_word(sb_fwd_word)
     );
 
-    datacache DCACHE (
+    datacache #(.XMEM(XMEM)) DCACHE (
         .clk, .rst,
         .loadAddr(ld.addr),
         .loadRead(ld.valid),
@@ -280,11 +296,17 @@ module LoadStoreUnit
         .loadCacheable(dc_cacheable)
     );
 
+    logic xmem_fill_req, ld_is_x;
+    logic [31:0] refill_word;             // from on-chip or external memory
+
+    assign ld_is_x = addr_is_xmem(ld.addr, XMEM);
+    assign refill_word = ld_is_x ? xmem_rdata : mem_dout2;
+
     // Optional L2 (otter_defs_pkg::L2_ENABLE). Without it every D-cache
     // miss refills from memory.
     generate
         if (otter_defs_pkg::L2_ENABLE) begin : g_l2
-            l2cache L2CACHE (
+            l2cache #(.XMEM(XMEM)) L2CACHE (
                 .clk, .rst,
                 .queryAddr(ld.addr),
                 .queryValid(ld.valid && dc_cacheable && dc_miss && !sb_fwd_hit && !sb_fwd_conflict),
@@ -294,7 +316,7 @@ module LoadStoreUnit
                 .fillWrite(l2_fill_write),
                 .fillSelect(l2_fill_select),
                 .fillLast(l2_fill_last),
-                .fillWordData(mem_dout2),
+                .fillWordData(refill_word),
                 .drainStoreValid(sb_drain_accept),
                 .drainStoreAddr(sb_drain_addr),
                 .drainStoreData(sb_drain_data),
@@ -314,9 +336,9 @@ module LoadStoreUnit
         end
     endgenerate
 
-    assign dc_fill_word = l2_refill ? l2_line_word : mem_dout2;
+    assign dc_fill_word = l2_refill ? l2_line_word : refill_word;
 
-    datacachefsm DCACHE_FSM (
+    datacachefsm #(.XMEM(XMEM)) DCACHE_FSM (
         .clk, .rst,
         .exmemRead(ld.valid),
         .exmemWrite(commit_store),
@@ -335,6 +357,9 @@ module LoadStoreUnit
         .storebufDrainData(sb_drain_data),
         .storebufDrainMask(sb_drain_mask),
         .ioReady(io_ready),
+        .xmemReady(xmem_ready),
+        .xmemRvalid(xmem_rvalid),
+        .xmem_fill_req(xmem_fill_req),
         .stall(fsm_stall),
         .enable_write(dc_enable_write),
         .select(dc_fill_select),
@@ -366,7 +391,8 @@ module LoadStoreUnit
     assign head_out_free = out_free && !load_claims_out;
 
     // ---- atomics -----------------------------------------------------------
-    assign at_port_ready = io_ready || (at_addr < 32'h0001_0000);
+    assign at_is_x = addr_is_xmem(at_addr, XMEM);
+    assign at_port_ready = at_is_x ? xmem_ready : (io_ready || (at_addr < 32'h0001_0000));
     assign at_new = atomic_new_word(at_op, at_old, at_wdata);
     assign atomic_sc_ok = reservation_q && (at_op == ATOMIC_SC) &&
                           (reservation_addr_q == at_addr[31:2]);
@@ -386,22 +412,36 @@ module LoadStoreUnit
     // Memory port: the D-cache FSM, or the running atomic. An atomic starts
     // only with the store buffer empty and no load in flight, so the FSM is
     // idle while it runs.
+    logic port_rden2, port_we2, port_is_x;
+
     always_comb begin
-        mem_rden2 = fsm_mem_rden2;
-        mem_we2 = fsm_mem_we2;
+        port_rden2 = fsm_mem_rden2;
+        port_we2 = fsm_mem_we2;
         mem_addr2 = fsm_mem_addr2;
         mem_din2 = fsm_mem_din2;
         mem_size = fsm_mem_size;
         mem_sign = fsm_mem_sign;
         if (at_state != AT_IDLE) begin
-            mem_rden2 = (at_state == AT_READ);
-            mem_we2 = at_write;
+            port_rden2 = (at_state == AT_READ);
+            port_we2 = at_write;
             mem_addr2 = at_addr;
             mem_din2 = at_new;
             mem_size = 2'd2;
             mem_sign = 1'b0;    // the memory's word read is coded with sign 0
         end
     end
+
+    // External addresses leave through the xmem port instead. Its wires do not
+    // depend on xmem_ready. Store data moves to its byte lanes here.
+    assign port_is_x = addr_is_xmem(mem_addr2, XMEM);
+    assign mem_rden2 = port_rden2 && !port_is_x;
+    assign mem_we2 = port_we2 && !port_is_x;
+    assign xmem_req = xmem_fill_req || ((port_rden2 || port_we2) && port_is_x);
+    assign xmem_we = port_we2;
+    assign xmem_burst = xmem_fill_req;
+    assign xmem_addr = {mem_addr2[31:2], 2'b00};
+    assign xmem_wdata = mem_din2 << {mem_addr2[1:0], 3'b000};
+    assign xmem_wstrb = byte_mask(mem_size, mem_addr2[1:0]);
 
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -508,7 +548,7 @@ module LoadStoreUnit
     assign sq_forward_take = head_take && head.mem_load && !head_misaligned && !head_mmio && sq_fwd_hit;
 
     assign store_buffer_full = sb_full;
-    assign drained = sb_empty && !fsm_busy && !ld.valid;
+    assign drained = sb_empty && !fsm_busy && !ld.valid && (!XMEM || xmem_idle);
     assign busy = ld.valid || (at_state != AT_IDLE);
 
     assign storebuf_enqueue_event = commit_store;
@@ -574,8 +614,12 @@ module LoadStoreUnit
                 unique case (at_state)
                     AT_READ: if (at_port_ready) at_state <= AT_WAIT;
                     AT_WAIT: begin
-                        at_old <= mem_dout2;
-                        if (!out_q.valid) at_state <= AT_WRITE;
+                        // An external read may arrive before the output buffer
+                        // is free, so remember that it has.
+                        if (!at_is_x) at_old <= mem_dout2;
+                        else if (xmem_rvalid) at_old <= xmem_rdata;
+                        if (xmem_rvalid) at_got <= 1'b1;
+                        if (!out_q.valid && (!at_is_x || at_got || xmem_rvalid)) at_state <= AT_WRITE;
                     end
                     AT_WRITE: if (atomic_valid) begin
                         out_q <= completion(at_tag, atomic_result_word(at_op, at_old, atomic_sc_ok));
@@ -605,6 +649,7 @@ module LoadStoreUnit
                         at_addr <= head.src1;
                         at_wdata <= head.src2;
                         at_op <= head.atomic_op;
+                        at_got <= 1'b0;
                         at_state <= AT_READ;
                     end
                 end

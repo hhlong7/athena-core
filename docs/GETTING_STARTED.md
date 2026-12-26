@@ -42,6 +42,7 @@ behavior, store buffer, atomics, and traps.
 | `+VERBOSE_COMMIT` / `+VERBOSE_LSU` | print every retired instruction, or store-buffer and atomic events |
 | `+VERBOSE_MMIO` | print every MMIO write (LEDs, seven-segment) |
 | `+IO_WAIT=n` | every device access waits 0 to n cycles (default 0) |
+| `+XMEM_WAIT=n` | external memory waits 0 to n cycles, at random (default 3; needs a build with `-DOTTER_XMEM`) |
 | `+COMMIT_LOG=file` | write the retirement trace used by `tools/lockstep.py` |
 | `+STATS` | print machine-readable `TB FINAL/STATS/LSU/ATOM/OOO` lines instead of the report (used by the scripts) |
 
@@ -63,6 +64,9 @@ suite, and prints the last lines of each simulation run.
 ```bash
 python3 tools/lockstep.py --random 200
 ```
+
+Add `--xmem` to put every program's data in external memory (`0x8000_0000`)
+instead of on-chip memory, and `--xmem-wait n` to set its longest random wait.
 
 Each program in `test_files/lockstep/` (plus N seeded random programs from
 `tools/lockstep_random.py`) is assembled with GNU `as` and run on both Spike

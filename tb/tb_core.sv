@@ -90,7 +90,19 @@ module tb_core;
     `define TB_MEMORY dut.OTTER_MEMORY
 `endif
 
-    OTTER_MCU dut (
+    // External memory (compile with -DOTTER_XMEM): 64 KB at 0x8000_0000, loaded
+    // from Test_XMem.mem. Every request and every word waits 0 to +XMEM_WAIT
+    // cycles, and writes are taken before they reach memory, as on a real bus.
+`ifdef OTTER_XMEM
+    localparam bit XMEM = 1'b1;
+`else
+    localparam bit XMEM = 1'b0;
+`endif
+    logic xmem_req, xmem_we, xmem_burst, xmem_ready, xmem_rvalid, xmem_idle;
+    logic [31:0] xmem_addr, xmem_wdata, xmem_rdata;
+    logic [3:0] xmem_wstrb;
+
+    OTTER_MCU #(.XMEM(XMEM)) dut (
         .CLK(clk),
         .INTR(1'b0),
         .RESET(reset),
@@ -98,6 +110,9 @@ module tb_core;
         .IOBUS_READY(iobus_ready),
         .IOBUS_RD(iobus_rd),
         .IOBUS_SIZE(iobus_size),
+        .XMEM_REQ(xmem_req), .XMEM_WE(xmem_we), .XMEM_BURST(xmem_burst), .XMEM_ADDR(xmem_addr),
+        .XMEM_WDATA(xmem_wdata), .XMEM_WSTRB(xmem_wstrb), .XMEM_READY(xmem_ready),
+        .XMEM_RVALID(xmem_rvalid), .XMEM_RDATA(xmem_rdata), .XMEM_IDLE(xmem_idle),
 `ifdef OTTER_ASIC
         .IOBUS_WR(),
         .IOBUS_OUT(),
@@ -121,6 +136,66 @@ module tb_core;
     );
 
     always #5 clk = ~clk;
+
+`ifdef OTTER_XMEM
+    logic [31:0] xmem_words [0:16383];
+    int xmem_wait_max = 3;
+    int xmem_left = 0, xmem_beats = 0;
+    int xmem_reads = 0, xmem_writes = 0;
+    logic xmem_pend_we = 1'b0, xmem_held_q = 1'b0;
+    logic [3:0] xmem_pend_strb;
+    logic [31:0] xmem_pend_addr, xmem_pend_data, xmem_rand = 32'h9E37_79B9;
+    logic [66:0] xmem_request_q;
+
+    initial begin
+        void'($value$plusargs("XMEM_WAIT=%d", xmem_wait_max));
+        $readmemh("Test_XMem.mem", xmem_words);
+    end
+    assign xmem_idle = xmem_beats == 0 && !xmem_pend_we;
+    assign xmem_ready = xmem_idle && xmem_left == 0;
+    assign xmem_rvalid = xmem_beats != 0 && xmem_left == 0;
+    assign xmem_rdata = xmem_rvalid ? xmem_words[xmem_pend_addr[15:2]] : 32'hDEAD_BEEF;
+
+    always @(posedge clk) begin
+        xmem_rand <= {xmem_rand[30:0], xmem_rand[31] ^ xmem_rand[21] ^ xmem_rand[1] ^ xmem_rand[0]};
+        if (reset) begin
+            xmem_left <= 0; xmem_beats <= 0; xmem_pend_we <= 1'b0;
+        end else if (xmem_left != 0) begin
+            xmem_left <= xmem_left - 1;
+        end else begin
+            if (xmem_req && xmem_ready) begin
+                if (xmem_addr[31:16] != 16'h8000)
+                    $display("ASSERT_FAIL external memory address 0x%08x out of range cycle=%0d", xmem_addr, cycle_count);
+                xmem_pend_addr <= xmem_addr;
+                xmem_pend_data <= xmem_wdata;
+                xmem_pend_strb <= xmem_wstrb;
+                xmem_pend_we <= xmem_we;
+                xmem_beats <= xmem_we ? 0 : xmem_burst ? 8 : 1;
+                if (xmem_we) xmem_writes <= xmem_writes + 1; else xmem_reads <= xmem_reads + 1;
+            end else if (xmem_rvalid) begin
+                xmem_beats <= xmem_beats - 1;
+                xmem_pend_addr <= xmem_pend_addr + 32'd4;
+            end else if (xmem_pend_we) begin
+                for (int i = 0; i < 4; i++)
+                    if (xmem_pend_strb[i]) xmem_words[xmem_pend_addr[15:2]][i*8 +: 8] <= xmem_pend_data[i*8 +: 8];
+                xmem_pend_we <= 1'b0;
+            end
+            xmem_left <= int'(xmem_rand[15:0]) % (xmem_wait_max + 1);
+        end
+        if (!reset && dut.commit0 && dut.h0.sys_fence && !xmem_idle)
+            $display("ASSERT_FAIL fence retired before the last external write finished cycle=%0d", cycle_count);
+        xmem_held_q <= xmem_req && !xmem_ready && !reset;
+        xmem_request_q <= {xmem_req, xmem_we, xmem_burst, xmem_addr, xmem_we ? xmem_wdata : 32'b0};
+        if (xmem_held_q && !reset &&
+            {xmem_req, xmem_we, xmem_burst, xmem_addr, xmem_we ? xmem_wdata : 32'b0} !== xmem_request_q)
+            $display("ASSERT_FAIL external memory request changed while waiting cycle=%0d", cycle_count);
+    end
+`else
+    assign xmem_ready = 1'b0;
+    assign xmem_rvalid = 1'b0;
+    assign xmem_rdata = 32'b0;
+    assign xmem_idle = 1'b1;
+`endif
 
     // ---- slow device ---------------------------------------------------------
     // Eight words at DEV_ADDR; other device addresses read 0. With +IO_WAIT=n
@@ -674,6 +749,9 @@ module tb_core;
         if (print_stats) begin
             $display("TB FINAL cycle=%0d last_sseg=0x%08x signed=%0d last_leds=0x%08x retired=%0d",
                      cycle_count, last_sseg, $signed(last_sseg), last_leds, dut.OTTER_CSR_FILE.counters[2]);
+`ifdef OTTER_XMEM
+            $display("TB XMEM reads=%0d writes=%0d", xmem_reads, xmem_writes);
+`endif
             $display("TB IO wait_cycles=%0d squashed_read_hold_cycles=%0d", io_wait_cycles, io_squashed_hold_cycles);
             $display("TB STATS flushes=%0d mispredicts=%0d ic_fetch=%0d ic_fill=%0d ic_prefetch=%0d dc_hit=%0d dc_miss=%0d l2_hit=%0d l2=%0d",
                      flush_count, mispredict_count, fetch_count, dut.OTTER_CSR_FILE.counters[5],
