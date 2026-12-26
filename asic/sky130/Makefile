@@ -4,7 +4,7 @@
 #   make -C asic/sky130 smoke                    small example, full flow
 #   make -C asic/sky130 synth                    Athena, synthesis only
 #   make -C asic/sky130 size SIZES="25 20 15"    place it at several chip sizes
-#   make -C asic/sky130 layout UTIL=20           take one size to GDS + signoff
+#   make -C asic/sky130 layout UTIL=15           take one size to GDS + signoff
 #   make -C asic/sky130 run                      all of it at one size
 #   make -C asic/sky130 run CLOCK_PERIOD_NS=30   another clock target
 #   make -C asic/sky130 run STRATEGY="DELAY 4" TAG=delay4   synthesis recipe
@@ -26,9 +26,9 @@ CLOCK_PERIOD_NS ?= 40
 STRATEGY ?= AREA 3
 TAG ?= clk$(CLOCK_PERIOD_NS)
 # Percent of the core area the synthesized cells fill; lower is a bigger chip
-# with more room for wires. At 40 the placer reported 1.66 times the wiring that
-# fits, and global routing had not finished after 65 minutes.
-UTIL ?= 20
+# with more room for wires. At 40, global routing had not finished after 65
+# minutes.
+UTIL ?= 15
 SIZES ?= 25 20 15
 OUT := $(ROOT)/asic/run/sky130
 
@@ -62,12 +62,14 @@ FORCE:
 synth:
 	$(MAKE) run TAG=synth TO=OpenROAD.STAPrePNR
 
-# Floorplan and placement only, from the synth run. The placer estimates how
-# much of the available wiring each size needs: about 1.0 or less should route.
+# Floorplan and placement only, from the synth run. Prints how many tiles need
+# more wiring than they have, per placement pass, and the final congestion,
+# which averages only the most crowded 0.5% and 1% of tiles. It compares sizes;
+# global routing decides whether one fits.
 size:
 	for u in $(SIZES); do $(MAKE) size-one UTIL=$$u TAG=size$$u || exit 1; done
-	@for u in $(SIZES); do echo "UTIL=$$u"; grep -h 'weighted.*congestion:' \
-	  $(OUT)/runs/size$$u/*-openroad-globalplacement/*.log | tail -1; done
+	@for u in $(SIZES); do echo "UTIL=$$u"; grep -hE 'overflowed tiles|final weighted' \
+	  $(OUT)/runs/size$$u/*-openroad-globalplacement/*.log; done
 
 size-one: $(OUT)/config.yaml
 	$(FLOW) --overwrite --from OpenROAD.Floorplan --to OpenROAD.GlobalPlacement \

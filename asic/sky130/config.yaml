@@ -22,3 +22,7 @@ CTS_CORNERS: [max_ss_100C_1v60, min_ff_n40C_1v95]
 
 # Fail the run on a setup violation at any corner, not only the typical ones.
 SETUP_VIOLATION_CORNERS: ["*"]
+
+# How much routing capacity to hold back. The default, 0.3, left global routing
+# over capacity at UTIL=15; 0.2 fits.
+GRT_ADJUSTMENT: 0.2
