@@ -27,6 +27,10 @@ module datacachefsm(
     input logic [31:0] storebufDrainData,
     input logic [3:0] storebufDrainMask,
 
+    // Device (MMIO) handshake: a device read or write is held on the memory
+    // port until ioReady is high. Always high = the one-cycle MMIO bus.
+    input logic ioReady,
+
     output logic stall,
     output logic enable_write,
     output logic [2:0] select,
@@ -52,6 +56,7 @@ module datacachefsm(
     logic fill_cache;
     logic fill_from_l2_q;
     logic uncached_wait; // waiting for the single-cycle uncached read to return data
+    logic uncached_held; // a device read is on the port and the device is not ready
     logic [3:0] count; // counts from 1 to 8 while filling cache lines on a miss
 
     logic cached_load_miss;
@@ -60,6 +65,8 @@ module datacachefsm(
     logic start_l2_fill;
     logic start_mem_fill;
     logic start_uncached_load;
+    logic uncached_request;
+    logic drain_done;
     logic load_waiting_for_store;
     logic [31:0] block_addr;
     logic drain_issue;
@@ -91,6 +98,10 @@ module datacachefsm(
     assign start_l2_fill = start_fill && l2Hit;
     assign start_mem_fill = start_fill && ~l2Hit;
     assign start_uncached_load = uncached_load && ~fill_cache && ~uncached_wait && storebufEmpty;
+    // Once a device has seen a read, the request stays until it answers. The
+    // load may be squashed meanwhile, and stores that commit after that must not
+    // take the port from under the device.
+    assign uncached_request = start_uncached_load || uncached_held;
     assign block_addr = {exmemAddr[31:5], 5'b0};
 
     // The oldest store drains whenever the load-miss machinery is idle, even
@@ -102,7 +113,11 @@ module datacachefsm(
     // tag lookup off the drain -> cache-update path.
     assign drain_issue = storebufDrainValid &&
                          ~fill_cache &&
-                         ~uncached_wait;
+                         ~uncached_wait &&
+                         ~uncached_held;
+    // Memory takes a store at once; a device takes it when it is ready, and
+    // the store stays at the buffer head (so later loads wait) until then.
+    assign drain_done = drain_issue && (ioReady || storebufDrainAddr < 32'h0001_0000);
 
     assign miss_start = start_fill;
     // Registered only: a refill or uncached read is under way. Callers also
@@ -110,15 +125,16 @@ module datacachefsm(
     // start_fill / start_uncached_load cannot be set, so leaving them (and the
     // store-buffer forwarding compare behind them) out keeps fence and atomic
     // decisions off that path.
-    assign busy = fill_cache || uncached_wait;
-    assign storebufDrainAccept = drain_issue;
-    assign drain_event = drain_issue;
+    assign busy = fill_cache || uncached_wait || uncached_held;
+    assign storebufDrainAccept = drain_done;
+    assign drain_event = drain_done;
 
     always_ff @(posedge clk) begin
         if (rst) begin
             fill_cache <= 1'b0;
             fill_from_l2_q <= 1'b0;
             uncached_wait <= 1'b0;
+            uncached_held <= 1'b0;
             count <= 4'd0;
         end else begin
             if (fill_cache) begin
@@ -140,11 +156,10 @@ module datacachefsm(
                 count <= 4'd0;
             end
 
-            // Uncached loads are a fixed one-read/one-wait transaction with the synchronous memory.
-            if (uncached_wait)
-                uncached_wait <= 1'b0;
-            else if (start_uncached_load)
-                uncached_wait <= 1'b1;
+            // An uncached load holds its read until the device is ready, then
+            // waits one cycle for the registered read data.
+            uncached_wait <= uncached_request && ioReady;
+            uncached_held <= uncached_request && ~ioReady;
         end
     end
 
@@ -225,7 +240,7 @@ module datacachefsm(
         end else begin
             // A load stalls either because an older buffered store overlaps it
             // ambiguously, or because the memory side still owes older stores.
-            if (loadForwardConflict || load_waiting_for_store || start_uncached_load)
+            if (loadForwardConflict || load_waiting_for_store || uncached_request)
                 stall = 1'b1;
 
             if (drain_issue) begin
@@ -236,7 +251,7 @@ module datacachefsm(
                 mem_din2 = storebufDrainData;
                 mem_size = size_from_mask(storebufDrainMask);
                 mem_sign = 1'b0;
-            end else if (start_uncached_load) begin
+            end else if (uncached_request) begin
                 mem_rden2 = 1'b1;
             end
         end

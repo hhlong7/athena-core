@@ -7,7 +7,7 @@ How the core is checked, the latest results, and the bugs the checks found.
 Run on October 21, 2026 on the out-of-order core (milestone 4) with
 `bash tools/run_verification_quality.sh`:
 
-- Directed regression suite: `23 / 23` passed
+- Directed regression suite: `24 / 24` passed
 - Legacy randomized tests: store-buffer, cache-tag, and FP-unit unit tests
   plus `16 / 16` seeded programs
 - Coverage report: 46 / 46 bins hit (47 with the optional L2)

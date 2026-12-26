@@ -19,7 +19,7 @@ python3 tools/assemble_tests.py test_files/asm/*.s --out-dir test_files/generate
 
 tools/build_sim.sh "$SIM"
 
-# name:expected-pass-seven-seg:memory-image
+# name:expected-pass-seven-seg:memory-image[:extra simulator arguments]
 tests=(
   "branch_redirect:104:test_files/generated/branch_redirect.mem"
   "hazard_branch:103:test_files/generated/hazard_branch_full.mem"
@@ -29,6 +29,7 @@ tests=(
   "store_buffer:108:test_files/generated/store_buffer_full.mem"
   "store_buffer_flush:120:test_files/generated/store_buffer_flush_full.mem"
   "store_buffer_mmio:121:test_files/generated/store_buffer_mmio_full.mem"
+  "device_wait:127:test_files/generated/device_wait.mem:+IO_WAIT=16 +MAX_CYCLES=60000"
   "icache_prefetch:105:test_files/generated/icache_prefetch.mem"
   "alu_ops:111:test_files/generated/alu_ops.mem"
   "branches_jumps:112:test_files/generated/branches_jumps.mem"
@@ -48,17 +49,19 @@ tests=(
 
 failed=()
 for spec in "${tests[@]}"; do
-  IFS=: read -r name pass mem <<< "$spec"
+  IFS=: read -r name pass mem extra <<< "$spec"
   # The testbench loads Test_All.mem from its working directory; run in the
   # scratch directory so the checked-in Test_All.mem is never overwritten.
   cp "$mem" "$WORK/Test_All.mem"
+  # Plusargs that come first win: a test's own, then SIM_ARGS (for example
+  # SIM_ARGS="+IO_WAIT=7 +MAX_CYCLES=60000" runs every test with slow devices).
   # +STATS keeps the machine-readable counters in the logs for
   # tools/verification_report.py.
   # +MAX_CYCLES bounds simulated time; the wall-clock limit (perl alarm, which
   # works on macOS and Linux alike) also catches a simulator stuck in a
   # zero-time loop, which never reaches the cycle limit.
   sim_out="$(cd "$WORK" && perl -e 'alarm shift; exec @ARGV' "$SIM_WALL_SECONDS" \
-             vvp -n "$SIM" +STATS +PASS_SSEG="$pass" +FAIL_SSEG=-1 +MAX_CYCLES=12000 2>&1 || true)"
+             vvp -n "$SIM" $extra ${SIM_ARGS:-} +STATS +PASS_SSEG="$pass" +FAIL_SSEG=-1 +MAX_CYCLES=12000 2>&1 || true)"
   if [[ -z "$sim_out" ]]; then
     sim_out="TB TIMEOUT wall clock: no output after ${SIM_WALL_SECONDS}s (simulator stuck)"
   fi

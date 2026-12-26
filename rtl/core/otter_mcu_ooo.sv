@@ -43,6 +43,16 @@ module OTTER_MCU
     input logic RESET,
     input logic [31:0] IOBUS_IN,
 
+    // Device handshake. IOBUS_RD or IOBUS_WR, with IOBUS_ADDR (and OUT, SIZE),
+    // holds until IOBUS_READY is high; a read takes IOBUS_IN in that cycle.
+    // Tie READY high for devices that answer at once, and keep it high for any
+    // address no device claims (including the timer), or the core waits forever.
+    // Reads can be speculative and can repeat: they must have no side effects.
+    // Store data is in the low bytes of IOBUS_OUT.
+    input logic IOBUS_READY,
+    output logic IOBUS_RD,
+    output logic [1:0] IOBUS_SIZE,      // 0 byte, 1 half, 2 word
+
     output logic IOBUS_WR,
     output logic [31:0] IOBUS_OUT,
     output logic [31:0] IOBUS_ADDR,
@@ -1158,6 +1168,7 @@ module OTTER_MCU
         .mem_size(lsu_mem_size),
         .mem_sign(lsu_mem_sign),
         .mem_dout2(mem_dout2_mem),
+        .io_ready(IOBUS_READY),
         .atomic_commit_valid(atomic_commit_valid),
         .atomic_commit_write(atomic_commit_write),
         .atomic_commit_op(atomic_commit_op),
@@ -1586,6 +1597,8 @@ module OTTER_MCU
 
     assign IOBUS_OUT = mem_din2_dc;
     assign IOBUS_ADDR = mem_addr2_dc;
+    assign IOBUS_SIZE = mem_size_dc;
+    assign IOBUS_RD = mem_rden2_dc && (mem_addr2_dc >= 32'h0001_0000);
 
     // Host program loading (see the LOAD_* ports): whole words, only while
     // the core is held in reset, so it never competes with the core.

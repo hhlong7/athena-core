@@ -24,8 +24,9 @@ module tb_core;
 
     logic clk = 1'b0;
     logic reset = 1'b1;
-    logic [31:0] iobus_in = 32'b0;
-    logic iobus_wr;
+    logic [31:0] iobus_in;
+    logic iobus_wr, iobus_rd, iobus_ready;
+    logic [1:0] iobus_size;
     logic [31:0] iobus_out;
     logic [31:0] iobus_addr;
 
@@ -94,6 +95,9 @@ module tb_core;
         .INTR(1'b0),
         .RESET(reset),
         .IOBUS_IN(iobus_in),
+        .IOBUS_READY(iobus_ready),
+        .IOBUS_RD(iobus_rd),
+        .IOBUS_SIZE(iobus_size),
 `ifdef OTTER_ASIC
         .IOBUS_WR(),
         .IOBUS_OUT(),
@@ -117,6 +121,47 @@ module tb_core;
     );
 
     always #5 clk = ~clk;
+
+    // ---- slow device ---------------------------------------------------------
+    // Eight words at DEV_ADDR; other device addresses read 0. With +IO_WAIT=n
+    // every device access waits 0..n cycles (the timer never does). While it
+    // waits, the data is garbage and the request must not change.
+    localparam logic [31:0] DEV_ADDR = 32'h1100_0200;
+    int io_wait_max = 0;
+    int io_left = 0;
+    int io_wait_cycles = 0, io_squashed_hold_cycles = 0;
+    logic [31:0] io_rand = 32'h2545_F491;
+    logic [31:0] dev_word [0:7];
+    logic io_req, io_dev_sel, io_held_q = 1'b0;
+    logic [67:0] io_request, io_request_q;
+
+    assign io_req = (iobus_rd || iobus_wr) && iobus_addr[31:16] != 16'h0200;
+    assign io_dev_sel = iobus_addr[31:5] == DEV_ADDR[31:5];
+    assign iobus_ready = !io_req || io_left == 0;
+    assign iobus_in = !iobus_ready ? 32'hDEAD_BEEF : io_dev_sel ? dev_word[iobus_addr[4:2]] : 32'b0;
+    assign io_request = {iobus_rd, iobus_wr, iobus_size, iobus_addr, iobus_wr ? iobus_out : 32'b0};
+
+    initial void'($value$plusargs("IO_WAIT=%d", io_wait_max));
+
+    always @(posedge clk) begin
+        io_rand <= {io_rand[30:0], io_rand[31] ^ io_rand[21] ^ io_rand[1] ^ io_rand[0]};
+        io_held_q <= io_req && !iobus_ready && !reset;
+        io_request_q <= io_request;
+        if (io_req && !reset) begin
+            if (!iobus_ready) begin
+                io_left <= io_left - 1;
+                io_wait_cycles <= io_wait_cycles + 1;
+                if (iobus_rd && dut.OTTER_LSU.ld.squashed && !dut.OTTER_LSU.sb_empty)
+                    io_squashed_hold_cycles <= io_squashed_hold_cycles + 1;
+            end else begin
+                io_left <= int'(io_rand[15:0]) % (io_wait_max + 1);
+                if (iobus_wr && io_dev_sel) dev_word[iobus_addr[4:2]] <= iobus_out;
+            end
+        end
+        if (io_held_q && !reset && io_request !== io_request_q)
+            $display("ASSERT_FAIL device request changed while waiting cycle=%0d was=0x%h now=0x%h",
+                     cycle_count, io_request_q, io_request);
+    end
 
     initial begin
         void'($value$plusargs("MAX_CYCLES=%d", max_cycles));
@@ -332,7 +377,7 @@ module tb_core;
                 $display("ASSERT_FAIL SC write/success mismatch cycle=%0d", cycle_count);
                 $fatal(1);
             end
-            if (dut.atomic_commit_valid) begin
+            if (dut.atomic_commit_valid && dut.atomic_commit_addr < 32'h0001_0000) begin
                 logic [31:0] expected;
                 expected = dut.atomic_commit_write ? dut.atomic_commit_new_word : dut.atomic_commit_old_word;
                 if (`TB_MEMORY.memory[dut.atomic_commit_addr[15:2]] !== expected) begin
@@ -446,7 +491,7 @@ module tb_core;
     // ---- MMIO monitor (pass/fail via the seven-segment register) -------------
     always @(posedge clk) begin
         #1;
-        if (`TB_MEMORY.IO_WR) begin
+        if (`TB_MEMORY.IO_WR && iobus_ready) begin
             if (dut.mem_addr2_dc == LEDS_ADDR) begin
                 last_leds <= dut.mem_din2_dc;
                 if (verbose_mmio)
@@ -629,6 +674,7 @@ module tb_core;
         if (print_stats) begin
             $display("TB FINAL cycle=%0d last_sseg=0x%08x signed=%0d last_leds=0x%08x retired=%0d",
                      cycle_count, last_sseg, $signed(last_sseg), last_leds, dut.OTTER_CSR_FILE.counters[2]);
+            $display("TB IO wait_cycles=%0d squashed_read_hold_cycles=%0d", io_wait_cycles, io_squashed_hold_cycles);
             $display("TB STATS flushes=%0d mispredicts=%0d ic_fetch=%0d ic_fill=%0d ic_prefetch=%0d dc_hit=%0d dc_miss=%0d l2_hit=%0d l2=%0d",
                      flush_count, mispredict_count, fetch_count, dut.OTTER_CSR_FILE.counters[5],
                      dut.OTTER_CSR_FILE.counters[7], dcache_hit_count, l2_hit_count + l2_miss_count, l2_hit_count,

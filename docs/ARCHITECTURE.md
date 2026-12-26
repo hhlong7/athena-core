@@ -87,6 +87,13 @@ access); a partial overlap waits for those stores to commit; a load with no
 overlapping store goes straight to the store buffer and caches. MMIO loads
 still wait for all older stores, keeping device accesses in program order.
 
+Slow devices use `IOBUS_READY`: a device load or store stays on the bus until it
+is high (tied high in the board and ASIC tops, which gives the original
+one-cycle bus). A device store leaves the store buffer only when the device
+takes it. A device load can be on a wrongly predicted path; if it is squashed
+while the device is busy, its read stays on the bus until the device answers,
+and newer stores wait behind it. So device reads must have no side effects.
+
 Milestones: M1 Tomasulo back end, M2 early branch recovery, M3 store-queue
 forwarding, M4 tuning, M5 FPGA timing closure (all done; see the performance
 section and [`docs/TIMING_CLOSURE_PLAN.md`](TIMING_CLOSURE_PLAN.md)). Ideas not
