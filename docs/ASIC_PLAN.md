@@ -33,7 +33,7 @@ build, so on a Mac it runs under x86 emulation and is slower.
 | 0 | Make the RTL ASIC-ready | Done |
 | 1 | Synthesis and first timing | Done |
 | 3 | Physical design on NanGate45 (place and route) | Done |
-| 3b | SKY130 layout with DRC, LVS and multi-corner timing | In progress |
+| 3b | SKY130 layout with DRC, LVS and multi-corner timing | DRC and LVS pass; antennas and timing left |
 | 2 | Timing optimization | After SKY130 |
 | 4 | Design space sweep | Not started |
 | 5 | Automation and writeup | Partly started |
@@ -120,6 +120,11 @@ clock; results are not comparable with NanGate45.
 
 Done when, on the final layout: Magic and KLayout DRC, Netgen LVS and the antenna
 check are clean, and setup and hold are met at every corner.
+
+First complete run, 2026-12-25: DRC and LVS pass, and setup and hold are met at 25 MHz at
+the typical corner. Left: antenna repair, slew and capacitance limits, two hold
+paths at the fast corner, and the slow corner, which needs about 18 MHz. Numbers
+are in [asic/README.md](../asic/README.md#layout-sky130).
 
 ## Gate-level simulation
 

@@ -7,8 +7,8 @@ This is an implementation study: nothing is manufactured, and open-library resul
 not sign-off quality.
 
 The NanGate45 flow is finished through a routed layout (results below). The same
-RTL is now going through SKY130, a manufacturable 130 nm process whose open flow
-includes DRC, LVS and antenna checks: see [SKY130](#sky130).
+RTL has also been through SKY130, a manufacturable 130 nm process, to a layout that
+passes DRC and LVS; antenna repair and the slow corner are left: see [SKY130](#sky130).
 
 ## Running it
 
@@ -110,18 +110,60 @@ make -C asic/sky130 pdk     # once: about 2 GB of SKY130 files, into ~/.ciel
 make -C asic/sky130 smoke   # LibreLane's small example, about a minute
 make -C asic/sky130 synth   # Athena, synthesis
 make -C asic/sky130 size    # place it at three chip sizes, print the congestion
-make -C asic/sky130 layout UTIL=20   # take one size to GDS and signoff
+make -C asic/sky130 layout UTIL=15   # take one size to GDS and signoff
 ```
 
 `UTIL` is the percent of the core area the synthesized cells fill, so a lower
-number is a bigger chip with more room for wires. Pick the highest one whose
-congestion is about 1.0 or less. The first layout used 40: the placer reported
-1.66, and the run was stopped after 65 minutes in global routing. Give Docker
-about 12 GB of memory.
+number is a bigger chip with more room for wires. The first layout used 40 and
+was stopped after 65 minutes in global routing. Give Docker about 12 GB of
+memory.
+
+| `UTIL` | Placer's final congestion |
+| --- | --- |
+| 40 | 1.66 |
+| 25 | 1.51 |
+| 20 | 1.35 |
+| 15 | 1.26 |
+
+That number averages the most crowded 0.5% and 1% of tiles, so it compares hot
+spots between sizes. It does not say whether the whole chip routes; global
+routing does, and stops the run if wires do not fit.
 
 `TO=<step>` stops early, `make resume FROM=<step>` continues, and
 `CLOCK_PERIOD_NS` sets the clock target. Settings are in
 [sky130/config.yaml](sky130/config.yaml); results land in `asic/run/sky130/`.
+
+### Layout, SKY130
+
+First complete run, through all of LibreLane's steps (2026-12-25): `UTIL=15`, a die of about
+3.9 x 3.9 mm, 40 ns target (25 MHz), timing from the routed wires.
+
+| Check | Result |
+| --- | --- |
+| Routing | 0 violations |
+| DRC | 0 violations in Magic, 0 in KLayout |
+| Magic GDS against KLayout GDS (XOR) | 0 differences |
+| LVS (Netgen) | Passed |
+| Antenna | **Fails:** 5,312 nets, 7,981 pins |
+| Slew and capacitance limits | **Fails** at every corner |
+
+| Corner (worst of three wire conditions) | Setup slack | Hold slack |
+| --- | --- | --- |
+| Typical | +9.61 ns | +0.21 ns |
+| Fast | +19.59 ns | **-0.013 ns** (two register paths) |
+| Slow | **-15.09 ns** | **-1.73 ns** (input paths only) |
+
+So setup and hold are met at 25 MHz at the typical corner only. The slow corner
+would need about 55 ns (18 MHz). This is not a signed-off layout.
+
+- Global routing needs `GRT_ADJUSTMENT: 0.2`; the default 0.3 left it over
+  capacity.
+- This layout is the route from before antenna repair. The router repeats the
+  whole route, hours each time, for up to three repair rounds, and that was
+  stopped to get to the checks. The next run needs the repair, more hold margin
+  and a slower clock target.
+- Magic was killed at about 28 GB of memory while writing the LEF outline, which
+  no later check reads. Give WSL or Docker at least 36 GB of RAM plus swap.
 
 ### Synthesis, SKY130
 

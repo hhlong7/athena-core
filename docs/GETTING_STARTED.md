@@ -41,6 +41,7 @@ behavior, store buffer, atomics, and traps.
 | `+MAX_CYCLES=N` | time out after N cycles |
 | `+VERBOSE_COMMIT` / `+VERBOSE_LSU` | print every retired instruction, or store-buffer and atomic events |
 | `+VERBOSE_MMIO` | print every MMIO write (LEDs, seven-segment) |
+| `+IO_WAIT=n` | every device access waits 0 to n cycles (default 0) |
 | `+COMMIT_LOG=file` | write the retirement trace used by `tools/lockstep.py` |
 | `+STATS` | print machine-readable `TB FINAL/STATS/LSU/ATOM/OOO` lines instead of the report (used by the scripts) |
 

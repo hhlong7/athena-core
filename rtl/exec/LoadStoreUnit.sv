@@ -16,6 +16,8 @@
 //                  makes the load wait for those stores to commit.
 //   Load stage     one load at a time drives the D-cache, L2, store-buffer
 //                  forwarding (committed stores), and refill FSM.
+//   Devices        an MMIO access stays on the memory port until io_ready;
+//                  only then is a load done or a store out of the buffer.
 //   Atomics        run only at the ROB head with all stores drained:
 //                  read the old word, then commit the read-modify-write.
 //   Output buffer  one completion for the common data bus.
@@ -69,6 +71,7 @@ module LoadStoreUnit
     output logic [1:0]  mem_size,
     output logic        mem_sign,
     input  logic [31:0] mem_dout2,
+    input  logic        io_ready,         // device takes the MMIO access this cycle
 
     // Each finished atomic, the cycle after its write (testbench and the
     // reservation).
@@ -197,13 +200,15 @@ module LoadStoreUnit
 
     // Atomics use the data port like a load and then a store: AT_READ issues
     // the read, AT_WAIT captures the old word (the memory is synchronous),
-    // AT_WRITE writes the new word and completes.
+    // AT_WRITE writes the new word and completes. On a device address the read
+    // and the write each wait for io_ready.
     typedef enum logic [1:0] { AT_IDLE, AT_READ, AT_WAIT, AT_WRITE } atomic_state_t;
     atomic_state_t at_state;
     tag_t at_tag;
     logic [31:0] at_addr, at_wdata, at_old;
     logic [3:0] at_op;
     logic atomic_valid, atomic_sc_ok, atomic_write_intent;
+    logic at_port_ready, at_write;
     logic [31:0] at_new;
     // The D-cache FSM's memory port; atomics take it over while they run.
     logic        fsm_mem_rden2, fsm_mem_we2, fsm_mem_sign;
@@ -329,6 +334,7 @@ module LoadStoreUnit
         .storebufDrainAddr(sb_drain_addr),
         .storebufDrainData(sb_drain_data),
         .storebufDrainMask(sb_drain_mask),
+        .ioReady(io_ready),
         .stall(fsm_stall),
         .enable_write(dc_enable_write),
         .select(dc_fill_select),
@@ -360,12 +366,14 @@ module LoadStoreUnit
     assign head_out_free = out_free && !load_claims_out;
 
     // ---- atomics -----------------------------------------------------------
-    assign atomic_valid = (at_state == AT_WRITE);
+    assign at_port_ready = io_ready || (at_addr < 32'h0001_0000);
     assign at_new = atomic_new_word(at_op, at_old, at_wdata);
     assign atomic_sc_ok = reservation_q && (at_op == ATOMIC_SC) &&
                           (reservation_addr_q == at_addr[31:2]);
-    assign atomic_write_intent = atomic_valid &&
-                                 ((at_op == ATOMIC_SC) ? atomic_sc_ok : (at_op != ATOMIC_LR));
+    assign at_write = (at_state == AT_WRITE) &&
+                      ((at_op == ATOMIC_SC) ? atomic_sc_ok : (at_op != ATOMIC_LR));
+    assign atomic_valid = (at_state == AT_WRITE) && (!at_write || at_port_ready);
+    assign atomic_write_intent = atomic_valid && at_write;
 
     // A committed LR sets the reservation; any other atomic commit, or a
     // store to the reserved word entering the store buffer, clears it.
@@ -387,7 +395,7 @@ module LoadStoreUnit
         mem_sign = fsm_mem_sign;
         if (at_state != AT_IDLE) begin
             mem_rden2 = (at_state == AT_READ);
-            mem_we2 = atomic_write_intent;
+            mem_we2 = at_write;
             mem_addr2 = at_addr;
             mem_din2 = at_new;
             mem_size = 2'd2;
@@ -564,12 +572,12 @@ module LoadStoreUnit
 
                 // Atomic sequence: read the old word, then write.
                 unique case (at_state)
-                    AT_READ: at_state <= AT_WAIT;
+                    AT_READ: if (at_port_ready) at_state <= AT_WAIT;
                     AT_WAIT: begin
                         at_old <= mem_dout2;
                         if (!out_q.valid) at_state <= AT_WRITE;
                     end
-                    AT_WRITE: begin
+                    AT_WRITE: if (atomic_valid) begin
                         out_q <= completion(at_tag, atomic_result_word(at_op, at_old, atomic_sc_ok));
                         at_state <= AT_IDLE;
                     end

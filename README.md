@@ -37,7 +37,7 @@ how to read them, see [The pipeline demo, explained](#the-pipeline-demo-explaine
   ([history](docs/PERFORMANCE.md)).
 - **Correctness:** every retired instruction is compared with Spike, the
   reference RISC-V simulator. 214 lockstep programs (directed and random, plus an
-  out-of-order stress mix), a 23-test regression, unit tests, per-cycle
+  out-of-order stress mix), a 24-test regression, unit tests, per-cycle
   invariant checks, and coverage all run in GitHub Actions CI.
 - **Hardware:** runs on a Digilent Zybo Z7-20 (Zynq-7020) at 35.7 MHz, where
   CoreMark reports "Correct operation validated".
@@ -80,7 +80,8 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
   loaded and verified CoreMark in 26 seconds, ran it, and read back the score.
 - **ASIC study:** the same RTL through Yosys and OpenROAD on the NanGate45
   library ([asic/](asic/README.md)), from synthesis to a routed layout that meets
-  timing at 100 MHz. A SKY130 layout with DRC and LVS is in progress.
+  timing at 100 MHz, and through LibreLane on SKY130 to a GDS that passes DRC and LVS
+  (setup and hold met at 25 MHz, typical corner; antenna repair is left).
 - **Pipeline animation** generated from real RTL traces (above).
 
 ## Results at a glance
@@ -95,7 +96,7 @@ Athena is a 32-bit RISC-V machine-mode core. Software is built for
 | FPGA clock | 35.7 MHz on the Zybo Z7-20, up from about 8 MHz before timing closure | Vivado post-route, [FPGA.md](docs/FPGA.md) |
 | FPGA resources | 41,959 LUTs (79%), 22,859 flip-flops, 48 block RAM tiles, 6 DSP slices (the JTAG bridge adds about 1,000 LUTs) | Vivado post-route, [FPGA.md](docs/FPGA.md) |
 | On hardware | CoreMark reports "Correct operation validated" | Zybo Z7-20 |
-| Verification | 214 of 214 lockstep programs match Spike, 23 of 23 regression tests, 46 of 46 coverage bins | `tools/run_verification_quality.sh` |
+| Verification | 214 of 214 lockstep programs match Spike, 24 of 24 regression tests, 46 of 46 coverage bins | `tools/run_verification_quality.sh` |
 | ASIC (NanGate45) | Routed layout, timing met at 100 MHz (typical corner), 0 routing DRC violations; 0.372 mm² of cells after synthesis | OpenROAD + OpenSTA, [asic/README.md](asic/README.md) |
 
 ## Architecture
@@ -325,11 +326,11 @@ node tools/record_story_video.mjs --speed 2 --fps 15 --width 1080 --out docs/med
 
 Done: the out-of-order core, FP subset, verification flow and CI, FPGA
 timing closure at 35.7 MHz, the JTAG bridge and a measured CoreMark score on
-the board, and a routed NanGate45 layout.
+the board, a routed NanGate45 layout, and a SKY130 layout that passes DRC and LVS.
 
 Next:
 
-1. A SKY130 layout with DRC and LVS, then timing work on the reorder-buffer-head path
+1. Antenna repair and all-corner timing on SKY130, then timing work on the reorder-buffer-head path
    (the worst path on both the FPGA and the ASIC), then a sweep of the size
    parameters against area and IPC.
 2. A UVM testbench, starting with the integer multiplier and divider.
