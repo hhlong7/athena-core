@@ -108,6 +108,9 @@ of on-chip memory.
   port accepts the store; `fence` waits until `XMEM_IDLE` says every accepted
   store has reached memory.
 - **Atomics** read one word, then write one word.
+- **Another master on the same memory:** after it has written, it holds `XMEM_INVAL`
+  until `XMEM_INVAL_READY`. The data cache (and the L2) then forgets every line, so
+  later loads read the new contents. Stores are written through, so nothing is lost.
 - **Port rules:** a request holds still until `XMEM_READY`, which must not depend
   on `XMEM_REQ`. Read words come back in order, one per `XMEM_RVALID` cycle, and
   the core always takes them.

@@ -164,7 +164,7 @@ module zybo_top #(
         .XMEM_READY(1'b0),
         .XMEM_RVALID(1'b0),
         .XMEM_RDATA(32'b0),
-        .XMEM_IDLE(1'b1),
+        .XMEM_IDLE(1'b1), .XMEM_INVAL(1'b0), .XMEM_INVAL_READY(),
         .IOBUS_OUT(iobus_out),
         .IOBUS_ADDR(iobus_addr),
         .IOBUS_WR(iobus_wr),

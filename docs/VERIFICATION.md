@@ -30,6 +30,9 @@ With the optional external memory port added ([ARCHITECTURE.md](ARCHITECTURE.md#
 - Port on, every program's data in external memory with random waits: 113 lockstep
   programs with the default mix and 73 with the `ooo` stress mix match Spike
   (`tools/lockstep.py --xmem`)
+- Port on, with the data cache cleared at random moments (`--xmem-inval`): 53 lockstep
+  programs match Spike, and 25 more with the L2. Clearing in the middle of a cache
+  fill, put in on purpose, was caught
 - Four bugs put in on purpose (a store not waiting for memory, a cache fill
   counting words that had not arrived, a fence not waiting, an atomic leaving an
   old cache line) were all caught

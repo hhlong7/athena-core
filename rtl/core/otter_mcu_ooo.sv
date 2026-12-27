@@ -65,7 +65,10 @@ module OTTER_MCU
     // words of a line in order when BURST is high, one in each cycle RVALID is
     // high; the core always takes them. Finish requests in order. IDLE is high
     // when every accepted write has reached memory (FENCE waits for it).
-    // With XMEM 0 tie READY, RVALID and RDATA low and IDLE high.
+    // When another master has written this memory, hold INVAL until INVAL_READY
+    // is high: the data cache then forgets every line, so later loads see the new
+    // contents. The core's own stores are written through and are not affected.
+    // With XMEM 0 tie READY, RVALID, RDATA and INVAL low and IDLE high.
     output logic XMEM_REQ,
     output logic XMEM_WE,
     output logic XMEM_BURST,
@@ -76,6 +79,8 @@ module OTTER_MCU
     input logic XMEM_RVALID,
     input logic [31:0] XMEM_RDATA,
     input logic XMEM_IDLE,
+    input logic XMEM_INVAL,
+    output logic XMEM_INVAL_READY,
 
 `ifdef OTTER_ASIC
     // ASIC block (asic/README.md): the instruction memories, the data memory
@@ -1199,6 +1204,8 @@ module OTTER_MCU
         .xmem_rvalid(XMEM_RVALID),
         .xmem_rdata(XMEM_RDATA),
         .xmem_idle(XMEM_IDLE),
+        .xmem_inval(XMEM_INVAL),
+        .xmem_inval_ready(XMEM_INVAL_READY),
         .atomic_commit_valid(atomic_commit_valid),
         .atomic_commit_write(atomic_commit_write),
         .atomic_commit_op(atomic_commit_op),

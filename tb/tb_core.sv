@@ -101,6 +101,7 @@ module tb_core;
     logic xmem_req, xmem_we, xmem_burst, xmem_ready, xmem_rvalid, xmem_idle;
     logic [31:0] xmem_addr, xmem_wdata, xmem_rdata;
     logic [3:0] xmem_wstrb;
+    logic xmem_inval, xmem_inval_ready;
 
     OTTER_MCU #(.XMEM(XMEM)) dut (
         .CLK(clk),
@@ -113,6 +114,7 @@ module tb_core;
         .XMEM_REQ(xmem_req), .XMEM_WE(xmem_we), .XMEM_BURST(xmem_burst), .XMEM_ADDR(xmem_addr),
         .XMEM_WDATA(xmem_wdata), .XMEM_WSTRB(xmem_wstrb), .XMEM_READY(xmem_ready),
         .XMEM_RVALID(xmem_rvalid), .XMEM_RDATA(xmem_rdata), .XMEM_IDLE(xmem_idle),
+        .XMEM_INVAL(xmem_inval), .XMEM_INVAL_READY(xmem_inval_ready),
 `ifdef OTTER_ASIC
         .IOBUS_WR(),
         .IOBUS_OUT(),
@@ -140,6 +142,8 @@ module tb_core;
 `ifdef OTTER_XMEM
     logic [31:0] xmem_words [0:16383];
     int xmem_wait_max = 3;
+    int xmem_inval_every = 0;       // +XMEM_INVAL=n: clear the data cache about every n cycles
+    int xmem_invals = 0;
     int xmem_left = 0, xmem_beats = 0;
     int xmem_reads = 0, xmem_writes = 0;
     logic xmem_pend_we = 1'b0, xmem_held_q = 1'b0;
@@ -149,6 +153,7 @@ module tb_core;
 
     initial begin
         void'($value$plusargs("XMEM_WAIT=%d", xmem_wait_max));
+        void'($value$plusargs("XMEM_INVAL=%d", xmem_inval_every));
         $readmemh("Test_XMem.mem", xmem_words);
     end
     assign xmem_idle = xmem_beats == 0 && !xmem_pend_we;
@@ -182,6 +187,12 @@ module tb_core;
             end
             xmem_left <= int'(xmem_rand[15:0]) % (xmem_wait_max + 1);
         end
+        // The program must not notice that its cached lines disappear.
+        if (reset) xmem_inval <= 1'b0;
+        else if (xmem_inval) begin
+            if (xmem_inval_ready) begin xmem_inval <= 1'b0; xmem_invals <= xmem_invals + 1; end
+        end else if (xmem_inval_every != 0)
+            xmem_inval <= int'(xmem_rand[30:16]) % xmem_inval_every == 0;
         if (!reset && dut.commit0 && dut.h0.sys_fence && !xmem_idle)
             $display("ASSERT_FAIL fence retired before the last external write finished cycle=%0d", cycle_count);
         xmem_held_q <= xmem_req && !xmem_ready && !reset;
@@ -191,6 +202,7 @@ module tb_core;
             $display("ASSERT_FAIL external memory request changed while waiting cycle=%0d", cycle_count);
     end
 `else
+    assign xmem_inval = 1'b0;
     assign xmem_ready = 1'b0;
     assign xmem_rvalid = 1'b0;
     assign xmem_rdata = 32'b0;
@@ -750,7 +762,7 @@ module tb_core;
             $display("TB FINAL cycle=%0d last_sseg=0x%08x signed=%0d last_leds=0x%08x retired=%0d",
                      cycle_count, last_sseg, $signed(last_sseg), last_leds, dut.OTTER_CSR_FILE.counters[2]);
 `ifdef OTTER_XMEM
-            $display("TB XMEM reads=%0d writes=%0d", xmem_reads, xmem_writes);
+            $display("TB XMEM reads=%0d writes=%0d cache_clears=%0d", xmem_reads, xmem_writes, xmem_invals);
 `endif
             $display("TB IO wait_cycles=%0d squashed_read_hold_cycles=%0d", io_wait_cycles, io_squashed_hold_cycles);
             $display("TB STATS flushes=%0d mispredicts=%0d ic_fetch=%0d ic_fill=%0d ic_prefetch=%0d dc_hit=%0d dc_miss=%0d l2_hit=%0d l2=%0d",

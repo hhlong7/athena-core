@@ -32,6 +32,7 @@ module l2cache #(
     input logic [3:0] drainStoreMask,
     input logic atomicInvalidateValid,
     input logic [31:0] atomicInvalidateAddr,
+    input logic flush,        // invalidate every line; not between the beats of a fill
 
     output logic queryHit,
     output logic queryMiss,
@@ -96,7 +97,7 @@ module l2cache #(
         .lookup_hit(tag_hit),
         .lookup_line(tag_line),
         .victim_line(victim_line),
-        .flush(1'b0),
+        .flush(flush),
         .fill_en(fillWrite && fillLast),
         .fill_tag(fillAddr[31:5]),
         .inval_en(atomic_slot && tag_hit[PORT_ATOMIC]),

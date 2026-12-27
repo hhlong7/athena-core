@@ -87,6 +87,8 @@ module LoadStoreUnit
     input  logic        xmem_rvalid,
     input  logic [31:0] xmem_rdata,
     input  logic        xmem_idle,
+    input  logic        xmem_inval,         // another master wrote external memory
+    output logic        xmem_inval_ready,
 
     // Each finished atomic, the cycle after its write (testbench and the
     // reservation).
@@ -238,7 +240,15 @@ module LoadStoreUnit
     logic l2_hit, l2_miss, l2_cacheable, l2_refill, l2_fill_write, l2_fill_last;
     logic [2:0] l2_fill_select;
     logic [31:0] l2_line_word;
-    logic fsm_stall, fsm_busy;
+    logic fsm_stall, fsm_busy, fsm_refilling;
+
+    // Forget every cached line. A refill must keep its victim line, and its line in
+    // L2, so this waits until none is under way. It must not wait for a device
+    // read: the device may itself be waiting for this. Stores are written through,
+    // so nothing is lost.
+    logic cache_flush;
+    assign xmem_inval_ready = !fsm_refilling && !(otter_defs_pkg::L2_ENABLE && dcache_miss_start);
+    assign cache_flush = XMEM && xmem_inval && xmem_inval_ready;
     logic sb_full, sb_empty, sb_drain_valid, sb_drain_accept;
     logic [31:0] sb_drain_addr, sb_drain_data, sb_fwd_word;
     logic [3:0] sb_drain_mask;
@@ -286,6 +296,7 @@ module LoadStoreUnit
         .drainStoreMask(sb_drain_mask),
         .atomicInvalidateValid(atomic_write_intent),
         .atomicInvalidateAddr(at_addr),
+        .flush(cache_flush),
         .enable_write(dc_enable_write),
         .select(dc_fill_select),
         .word_data(dc_fill_word),
@@ -323,6 +334,7 @@ module LoadStoreUnit
                 .drainStoreMask(sb_drain_mask),
                 .atomicInvalidateValid(atomic_write_intent),
                 .atomicInvalidateAddr(at_addr),
+                .flush(cache_flush),
                 .queryHit(l2_hit),
                 .queryMiss(l2_miss),
                 .queryCacheable(l2_cacheable),
@@ -377,6 +389,7 @@ module LoadStoreUnit
         .storebufDrainAccept(sb_drain_accept),
         .miss_start(dcache_miss_start),
         .busy(fsm_busy),
+        .refilling(fsm_refilling),
         .drain_event(storebuf_drain_event)
     );
 

@@ -66,7 +66,7 @@ module OTTER_Wrapper(
               .XMEM_READY(1'b0),
               .XMEM_RVALID(1'b0),
               .XMEM_RDATA(32'b0),
-              .XMEM_IDLE(1'b1),
+              .XMEM_IDLE(1'b1), .XMEM_INVAL(1'b0), .XMEM_INVAL_READY(),
               .IOBUS_OUT(IOBUS_out),
               .IOBUS_ADDR(IOBUS_addr),
               .IOBUS_WR(IOBUS_wr),

@@ -51,6 +51,7 @@ XMEM_BASE = 0x8000_0000
 # Set by --xmem: data in external memory, with 0..XMEM_WAIT random wait cycles.
 XMEM = False
 XMEM_WAIT = 3
+XMEM_INVAL = 0      # --xmem-inval: another master clears the data cache about every N cycles
 # fence_i.s writes instructions into its data and runs them; the core fetches
 # from on-chip memory only.
 XMEM_SKIP = {"fence_i"}
@@ -274,6 +275,7 @@ def run_rtl(sim: pathlib.Path, workdir: pathlib.Path) -> tuple[Trace, str]:
             f"+MAX_CYCLES={MAX_CYCLES}",
             f"+COMMIT_LOG={log}",
             f"+XMEM_WAIT={XMEM_WAIT}",
+            f"+XMEM_INVAL={XMEM_INVAL}",
         ],
         cwd=workdir,
     )
@@ -363,9 +365,11 @@ def main() -> int:
     parser.add_argument("--require", action="store_true", help="fail instead of skipping when a tool is missing")
     parser.add_argument("--xmem", action="store_true", help="put the data in external memory (0x8000_0000)")
     parser.add_argument("--xmem-wait", type=int, default=3, metavar="N", help="random wait cycles of that memory")
+    parser.add_argument("--xmem-inval", type=int, default=0, metavar="N",
+                        help="also clear the data cache about every N cycles")
     args = parser.parse_args()
-    global XMEM, XMEM_WAIT
-    XMEM, XMEM_WAIT = args.xmem, args.xmem_wait
+    global XMEM, XMEM_WAIT, XMEM_INVAL
+    XMEM, XMEM_WAIT, XMEM_INVAL = args.xmem, args.xmem_wait, args.xmem_inval
 
     for tool in (AS, LD, OBJCOPY, SPIKE, "iverilog", "vvp"):
         if shutil.which(tool) is None:

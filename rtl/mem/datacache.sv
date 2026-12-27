@@ -26,6 +26,7 @@ module datacache #(
     input logic [3:0] drainStoreMask,
     input logic atomicInvalidateValid,
     input logic [31:0] atomicInvalidateAddr,
+    input logic flush,        // invalidate every line; not between the beats of a refill
 
     input logic enable_write, // asserted once per fill beat
     input logic [2:0] select, // which word inside the line this beat writes
@@ -107,7 +108,7 @@ module datacache #(
         .lookup_hit(tag_hit),
         .lookup_line(tag_line),
         .victim_line(victim_line),
-        .flush(1'b0),
+        .flush(flush),
         .fill_en(enable_write && last),
         .fill_tag(loadAddr[31:5]),
         .inval_en(atomic_slot && tag_hit[PORT_ATOMIC]),

@@ -62,6 +62,7 @@ module datacachefsm
 
     output logic miss_start,
     output logic busy,
+    output logic refilling,
     output logic drain_event
 );
     logic fill_cache;
@@ -146,6 +147,7 @@ module datacachefsm
     // store-buffer forwarding compare behind them) out keeps fence and atomic
     // decisions off that path.
     assign busy = fill_cache || uncached_wait || uncached_held;
+    assign refilling = fill_cache;
     assign storebufDrainAccept = drain_done;
     assign drain_event = drain_done;
 
